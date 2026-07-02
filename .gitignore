@@ -22,3 +22,6 @@ data/sources/private/
 
 .streamlit/secrets.toml
 config/feature_flags.local.json
+
+runtime/
+*.sqlite3

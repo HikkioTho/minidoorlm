@@ -1,0 +1,350 @@
+{
+  "pack_name": "OpenDoor Core Seed Pack",
+  "version": "0.1.0",
+  "learning_objects": [
+    {
+      "id": "physics.thermodynamics.first_law.quick_answer.v1",
+      "domain": "physics",
+      "category": "thermodynamics",
+      "subcategory": "energy",
+      "topic": "First law of thermodynamics",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "The first law of thermodynamics is a conservation of energy idea.",
+      "answer": "The first law of thermodynamics says energy cannot be created or destroyed, only transferred or changed from one form to another. In a system, energy changes when heat enters or leaves and when work is done by or on the system.",
+      "first_door": "Energy conservation",
+      "next_step": "Compare heat, work, and internal energy.",
+      "safety_level": "general",
+      "aliases": [
+        "1st law of thermodynamics",
+        "first law thermo",
+        "energy conservation thermodynamics",
+        "thermodynamics first law",
+        "therodnynamics first law"
+      ],
+      "prerequisites": [
+        "energy",
+        "heat",
+        "work"
+      ],
+      "unlocks": [
+        "internal energy",
+        "heat engines",
+        "entropy"
+      ],
+      "misconceptions": [
+        "Thinking energy disappears when it is used",
+        "Confusing heat and temperature",
+        "Thinking work only means human effort"
+      ],
+      "learning_questions": [
+        "What does it mean for energy to be conserved?",
+        "How can heat change a system?",
+        "How can work change a system?"
+      ],
+      "practice_tasks": [
+        "Explain what happens when heat is added to gas in a piston.",
+        "Name one example where energy changes form but does not disappear."
+      ],
+      "review_tags": [
+        "physics",
+        "thermodynamics",
+        "energy"
+      ],
+      "source_notes": [
+        "Seeded from standard introductory physics knowledge."
+      ],
+      "project_seed": "",
+      "metadata": {
+        "seeded_by": "manual_core_pack"
+      }
+    },
+    {
+      "id": "electronics.circuits.ohms_law.quick_answer.v1",
+      "domain": "electronics",
+      "category": "circuits",
+      "subcategory": "basic_circuits",
+      "topic": "Ohm's Law",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Ohm's Law connects voltage, current, and resistance.",
+      "answer": "Ohm's Law says voltage equals current times resistance. In practical terms, voltage is the push, current is the flow, and resistance limits that flow.",
+      "first_door": "Voltage, current, and resistance",
+      "next_step": "Use V = I × R to calculate current through a resistor.",
+      "safety_level": "general",
+      "aliases": [
+        "ohms law",
+        "ohm law",
+        "voltage current resistance",
+        "v equals i r",
+        "v=ir"
+      ],
+      "prerequisites": [
+        "voltage",
+        "current",
+        "resistance"
+      ],
+      "unlocks": [
+        "LED resistor calculation",
+        "series circuits",
+        "parallel circuits"
+      ],
+      "misconceptions": [
+        "Thinking resistance destroys electricity",
+        "Confusing voltage with current",
+        "Thinking more voltage always means safe operation"
+      ],
+      "learning_questions": [
+        "What does resistance control?",
+        "What happens to current if resistance increases?",
+        "Why does an LED usually need a resistor?"
+      ],
+      "practice_tasks": [
+        "Calculate current if voltage is 5V and resistance is 220 ohms.",
+        "Explain why a resistor protects an LED."
+      ],
+      "review_tags": [
+        "electronics",
+        "circuits",
+        "ohms_law"
+      ],
+      "source_notes": [
+        "Seeded from standard introductory electronics knowledge."
+      ],
+      "project_seed": "Build a simple LED circuit and calculate the current through the resistor.",
+      "metadata": {
+        "seeded_by": "manual_core_pack"
+      }
+    },
+    {
+      "id": "cybersecurity.networking.cidr.quick_answer.v1",
+      "domain": "cybersecurity",
+      "category": "networking",
+      "subcategory": "ip_addressing",
+      "topic": "CIDR notation",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "CIDR notation describes how many bits are used for the network part of an IP address.",
+      "answer": "CIDR notation is a compact way to describe an IP network. For example, /24 means the first 24 bits identify the network, leaving 8 bits for host addresses.",
+      "first_door": "Network bits versus host bits",
+      "next_step": "Compare /24, /25, and /26 to see how the number of host addresses changes.",
+      "safety_level": "general",
+      "aliases": [
+        "cidr",
+        "cidr notation",
+        "slash notation",
+        "subnet slash notation",
+        "network prefix"
+      ],
+      "prerequisites": [
+        "ip address",
+        "binary",
+        "subnet"
+      ],
+      "unlocks": [
+        "subnetting",
+        "routing",
+        "firewall rules"
+      ],
+      "misconceptions": [
+        "Thinking /24 means 24 hosts",
+        "Confusing subnet mask with wildcard mask",
+        "Forgetting that host bits determine address count"
+      ],
+      "learning_questions": [
+        "What does the number after the slash mean?",
+        "How many host bits are left in a /24?",
+        "Why does /26 create smaller networks than /24?"
+      ],
+      "practice_tasks": [
+        "Compare /24, /25, and /26 in plain language.",
+        "Explain why /24 does not mean 24 usable hosts."
+      ],
+      "review_tags": [
+        "cybersecurity",
+        "networking",
+        "cidr"
+      ],
+      "source_notes": [
+        "Seeded from standard networking fundamentals."
+      ],
+      "project_seed": "",
+      "metadata": {
+        "seeded_by": "manual_core_pack"
+      }
+    },
+    {
+      "id": "trades.plumbing.shutoff_valve.quick_answer.v1",
+      "domain": "trades",
+      "category": "plumbing",
+      "subcategory": "fixtures",
+      "topic": "Shutoff valve",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "A shutoff valve controls water flow to a fixture or part of a plumbing system.",
+      "answer": "A shutoff valve controls water flow to a fixture or section of plumbing. Knowing where shutoff valves are matters because you can stop water before a leak or repair gets worse.",
+      "first_door": "Water control and safety",
+      "next_step": "Find the shutoff valves under one sink and identify hot and cold lines without changing anything.",
+      "safety_level": "general",
+      "aliases": [
+        "shutoff valve",
+        "shut off valve",
+        "water shutoff",
+        "water valve",
+        "sink valve"
+      ],
+      "prerequisites": [
+        "water supply line",
+        "fixture"
+      ],
+      "unlocks": [
+        "sink plumbing",
+        "leak response",
+        "fixture repair basics"
+      ],
+      "misconceptions": [
+        "Thinking every valve controls the whole house",
+        "Forgetting to locate shutoff valves before touching plumbing",
+        "Confusing fixture shutoff with main shutoff"
+      ],
+      "learning_questions": [
+        "What does a shutoff valve control?",
+        "Why should you find it before working near plumbing?",
+        "What is the difference between a fixture shutoff and a main shutoff?"
+      ],
+      "practice_tasks": [
+        "Look under one sink and identify the shutoff valves.",
+        "Write a small emergency water leak checklist."
+      ],
+      "review_tags": [
+        "trades",
+        "plumbing",
+        "safety"
+      ],
+      "source_notes": [
+        "Seeded from beginner plumbing safety knowledge."
+      ],
+      "project_seed": "Map one sink without changing anything: supply lines, shutoff valves, trap, and drain path.",
+      "metadata": {
+        "seeded_by": "manual_core_pack"
+      }
+    },
+    {
+      "id": "creative_language.conlanging.basics.quick_answer.v1",
+      "domain": "writing",
+      "category": "worldbuilding",
+      "subcategory": "constructed_language",
+      "topic": "Conlanging basics",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Conlanging is creating a constructed language.",
+      "answer": "Conlanging means creating a constructed language. Start with the sound system, then decide simple grammar rules, make a small set of root words, and test the language by writing tiny sentences.",
+      "first_door": "Sounds, rules, and tiny sentences",
+      "next_step": "Choose 10 sounds, make 10 root words, then write 3 simple sentences.",
+      "safety_level": "general",
+      "aliases": [
+        "conlang",
+        "conlanging",
+        "constructed language",
+        "language design",
+        "make a fake language"
+      ],
+      "prerequisites": [
+        "sounds",
+        "grammar",
+        "words"
+      ],
+      "unlocks": [
+        "phonology",
+        "grammar systems",
+        "worldbuilding"
+      ],
+      "misconceptions": [
+        "Trying to invent thousands of words before rules",
+        "Ignoring sound consistency",
+        "Making grammar too complex before testing simple sentences"
+      ],
+      "learning_questions": [
+        "What is a sound system?",
+        "Why should grammar rules come before thousands of words?",
+        "How can tiny sentences test whether the language works?"
+      ],
+      "practice_tasks": [
+        "Pick 10 sounds for a language.",
+        "Create 10 root words.",
+        "Write 3 tiny sentences."
+      ],
+      "review_tags": [
+        "writing",
+        "worldbuilding",
+        "conlang"
+      ],
+      "source_notes": [
+        "Seeded from beginner conlanging principles."
+      ],
+      "project_seed": "Create a small naming language for one fictional village.",
+      "metadata": {
+        "seeded_by": "manual_core_pack"
+      }
+    },
+    {
+      "id": "trades.plumbing.career_start.career_path_seed.v1",
+      "domain": "trades",
+      "category": "plumbing",
+      "subcategory": "career_path",
+      "topic": "Starting a plumbing career",
+      "object_type": "career_path_seed",
+      "difficulty": "beginner",
+      "content": "A plumbing career usually starts with basic system knowledge, safety awareness, local licensing rules, and an apprenticeship or trade-school route. The learner should first understand supply, drain, vent, fixtures, shutoff valves, tools, and code awareness before attempting real work.",
+      "answer": "",
+      "first_door": "Plumbing system map",
+      "next_step": "Map one sink, then look up local apprenticeship or licensing requirements.",
+      "safety_level": "general",
+      "aliases": [
+        "how do i start plumbing",
+        "start plumbing career",
+        "become a plumber",
+        "plumbing apprenticeship",
+        "learn plumbing"
+      ],
+      "prerequisites": [
+        "basic tools",
+        "water safety",
+        "local code awareness"
+      ],
+      "unlocks": [
+        "apprenticeship research",
+        "fixture basics",
+        "drainage basics",
+        "venting basics"
+      ],
+      "misconceptions": [
+        "Thinking plumbing starts with repairs instead of system understanding",
+        "Ignoring licensing and local code",
+        "Treating leaks and clogs as one-cause problems"
+      ],
+      "learning_questions": [
+        "What are supply, drain, and vent systems?",
+        "Why does plumbing involve local code?",
+        "What should a beginner observe before touching tools?"
+      ],
+      "practice_tasks": [
+        "Map the parts under one sink without changing anything.",
+        "Create a beginner plumbing safety checklist.",
+        "Find local apprenticeship requirements."
+      ],
+      "review_tags": [
+        "trades",
+        "plumbing",
+        "career"
+      ],
+      "source_notes": [
+        "Career details should later be cross-checked with BLS and local licensing sources."
+      ],
+      "project_seed": "Create a beginner plumbing notebook with fixture diagrams, tool names, and local apprenticeship notes.",
+      "metadata": {
+        "seeded_by": "manual_core_pack"
+      }
+    }
+  ]
+}
