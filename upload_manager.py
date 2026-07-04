@@ -60,9 +60,11 @@ def read_text_preview(path: Path, max_chars: int = 2500) -> str:
     return ""
 
 
-def save_uploaded_file(uploaded_file) -> SavedUpload:
+def save_uploaded_file(uploaded_file, owner_email: str = "") -> SavedUpload:
     config = get_beta_config()
-    config.upload_dir.mkdir(parents=True, exist_ok=True)
+    owner_label = sanitize_filename((owner_email or "local_beta_user").lower().replace("@", "_at_"))
+    owner_upload_dir = config.upload_dir / owner_label
+    owner_upload_dir.mkdir(parents=True, exist_ok=True)
 
     original_name = sanitize_filename(uploaded_file.name)
     extension = Path(original_name).suffix.lower()
@@ -82,7 +84,7 @@ def save_uploaded_file(uploaded_file) -> SavedUpload:
 
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     saved_name = f"{timestamp}_{original_name}"
-    saved_path = config.upload_dir / saved_name
+    saved_path = owner_upload_dir / saved_name
 
     saved_path.write_bytes(data)
 

@@ -1,8 +1,25 @@
+import os
+
 import streamlit as st
+import streamlit.components.v1 as components
 
 from assignment_builder import build_assignment
 from beta_config import get_beta_config
+from achievement_engine import evaluate_basic_achievements, load_achievements
+from ai_quality_rules import get_quality_rules
+from session_memory import load_latest_snapshot, start_new_lightweight_session
+from opendoor_theme import inject_global_theme
+from yggdrasil_ui import get_realm_by_id, render_yggdrasil_shell
+from security.access_control import can_view_admin_page, can_view_profile, is_admin_user, normalize_email
+from security.audit_log import log_admin_access, log_profile_access, write_audit_event
+from security.profile_privacy import profile_to_admin_view, profile_to_owner_view, redact_profile_for_public
 from beta_health_check import run_beta_health_check
+from conversation_dataset_loader import (
+    build_contextual_query,
+    conversation_dataset_status,
+    format_conversation_context,
+    retrieve_conversation_context,
+)
 from beta_logger import log_beta_error, log_beta_event, safe_error_message
 from engagement_engine import (
     build_celebration_moment,
@@ -50,7 +67,13 @@ def init_state():
         "session_energy": "Normal lesson",
         "home_input": "",
         "home_review_text": "",
+        "home_enter_autorun": False,
         "active_page": "Home",
+        "active_realm": "",
+        "last_snapshot": None,
+        "achievement_updates": [],
+        "session_started_logged": False,
+        "profile_view_logged_for": "",
     }
 
     for key, value in defaults.items():
@@ -58,45 +81,299 @@ def init_state():
             st.session_state[key] = value
 
 
+def request_home_autorun():
+    st.session_state["home_enter_autorun"] = True
+
+
+def clear_home_action_state():
+    st.session_state["home_input"] = ""
+    st.session_state["home_review_text"] = ""
+    st.session_state["home_input_box"] = ""
+    st.session_state["home_review_box"] = ""
+    st.session_state["home_enter_autorun"] = False
+
+
+def install_home_enter_submit_bridge() -> None:
+    components.html(
+        """
+        <script>
+        const inputLabel = "What do you want to learn, ask, or review?";
+        const runLabel = "Run OpenDoor";
+
+        function findStartInput() {
+            return Array.from(window.parent.document.querySelectorAll('input[type="text"]'))
+                .find((element) => element.getAttribute("aria-label") === inputLabel);
+        }
+
+        function findRunButton() {
+            return Array.from(window.parent.document.querySelectorAll("button"))
+                .find((button) => (button.innerText || "").trim() === runLabel);
+        }
+
+        function submitPromptThroughPython(input) {
+            const prompt = (input.value || "").trim();
+            if (!prompt) {
+                const button = findRunButton();
+                if (button && !button.disabled) {
+                    button.click();
+                }
+                return;
+            }
+
+            const parentWindow = input.ownerDocument.defaultView || window.parent;
+            const nextUrl = new URL(parentWindow.location.href);
+            nextUrl.searchParams.set("home_enter_prompt", prompt);
+            parentWindow.location.assign(nextUrl.toString());
+        }
+
+        function bindEnterSubmit() {
+            const input = findStartInput();
+            if (!input) {
+                return;
+            }
+
+            if (input.dataset.odEnterSubmitVersion === "query-param-v2") {
+                return;
+            }
+
+            input.dataset.odEnterSubmitBound = "true";
+            input.dataset.odEnterSubmitVersion = "query-param-v2";
+            const handler = (event) => {
+                if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopPropagation();
+                submitPromptThroughPython(input);
+            };
+            input.addEventListener("keydown", handler, true);
+            input.addEventListener("keyup", handler, true);
+        }
+
+        bindEnterSubmit();
+        new MutationObserver(bindEnterSubmit).observe(window.parent.document.body, {
+            childList: true,
+            subtree: true,
+        });
+        </script>
+        """,
+        height=0,
+    )
+
+
 def get_active_profile():
     return st.session_state.get("profile")
+
+
+def get_current_user_email() -> str:
+    value = st.session_state.get("user_email") or os.getenv("OPENDOOR_LOCAL_USER_EMAIL")
+    return normalize_email(value or "local_beta_user@example.local")
+
+
+def is_local_beta_environment() -> bool:
+    environment = str(CONFIG.environment or "").strip().lower()
+    return environment not in {"production", "prod"}
+
+
+def current_user_is_admin() -> bool:
+    return is_admin_user(get_current_user_email())
+
+
+def get_profile_owner_email(profile) -> str:
+    if not profile:
+        return ""
+
+    if isinstance(profile, dict):
+        owner_email = profile.get("owner_email", "")
+    else:
+        owner_email = getattr(profile, "owner_email", "")
+
+    return normalize_email(owner_email)
+
+
+def get_visible_profile_names_for_current_user():
+    current_email = get_current_user_email()
+    visible_profiles = []
+
+    for profile_name in list_profiles():
+        try:
+            profile = load_profile(profile_name)
+        except Exception:
+            continue
+
+        owner_email = get_profile_owner_email(profile)
+
+        if can_view_profile(current_email, owner_email):
+            visible_profiles.append(profile_name)
+
+    return visible_profiles
+
+
+def log_session_start_once() -> None:
+    if st.session_state.get("session_started_logged"):
+        return
+
+    actor = get_current_user_email()
+    write_audit_event(
+        event_type="session_started",
+        actor=actor,
+        status="allowed",
+        message="OpenDoor beta session started.",
+        metadata={"environment": CONFIG.environment},
+    )
+    st.session_state["session_started_logged"] = True
 
 
 def inject_clean_css():
     st.markdown(
         """
         <style>
+        :root {
+            --od-ink: #f8efe5;
+            --od-ink-soft: rgba(248, 239, 229, 0.74);
+            --od-plum-night: #201522;
+            --od-warm-plum: #3a283c;
+            --od-mauve: #6d526c;
+            --od-lavender: #d8b7d8;
+            --od-rose: #e6beb7;
+            --od-parchment: #f3e8dc;
+            --od-moss: #9daa8a;
+            --od-border: rgba(230, 190, 183, 0.34);
+            --od-surface: rgba(50, 33, 52, 0.72);
+            --od-surface-soft: rgba(243, 232, 220, 0.075);
+        }
+
+        .stApp {
+            background:
+                linear-gradient(145deg, rgba(32, 21, 34, 0.98) 0%, rgba(58, 40, 60, 0.96) 43%, rgba(86, 63, 83, 0.94) 100%),
+                repeating-linear-gradient(115deg, rgba(243, 232, 220, 0.045) 0 1px, transparent 1px 22px);
+            color: var(--od-ink);
+        }
+
+        .stApp::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background:
+                linear-gradient(30deg, rgba(216, 183, 216, 0.10), transparent 34%, rgba(230, 190, 183, 0.08) 64%, transparent),
+                repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0 1px, transparent 1px 4px);
+            opacity: 0.82;
+        }
+
         .block-container {
-            padding-top: 2.2rem;
+            padding-top: 2rem;
             padding-bottom: 4rem;
             max-width: 1120px;
         }
 
+        h1, h2, h3 {
+            color: var(--od-parchment);
+            letter-spacing: 0;
+        }
+
+        p, li, label, span {
+            letter-spacing: 0;
+        }
+
         div[data-testid="stAlert"] {
-            border-radius: 14px;
+            border-radius: 8px;
+            border-color: var(--od-border);
+            background-color: rgba(243, 232, 220, 0.08);
         }
 
         section[data-testid="stSidebar"] {
-            border-right: 1px solid rgba(255,255,255,0.08);
+            background:
+                linear-gradient(180deg, rgba(32, 21, 34, 0.96), rgba(54, 38, 56, 0.94)),
+                repeating-linear-gradient(90deg, rgba(243, 232, 220, 0.035) 0 1px, transparent 1px 18px);
+            border-right: 1px solid var(--od-border);
+        }
+
+        section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+            color: var(--od-ink-soft);
+        }
+
+        .od-app-header {
+            padding: 0.7rem 0 1.1rem 0;
+            border-bottom: 1px solid rgba(230, 190, 183, 0.22);
+            margin-bottom: 0.9rem;
+        }
+
+        .od-app-title {
+            margin: 0;
+            font-size: clamp(2rem, 5vw, 3.8rem);
+            line-height: 1;
+            color: var(--od-parchment);
+            font-weight: 800;
+        }
+
+        .od-app-subtitle {
+            margin-top: 0.4rem;
+            color: var(--od-lavender);
+            font-size: 1rem;
         }
 
         .od-hero {
-            border: 1px solid rgba(255,255,255,0.12);
-            border-radius: 18px;
-            padding: 1.25rem 1.35rem;
+            border: 1px solid var(--od-border);
+            border-radius: 8px;
+            padding: 1.15rem 1.25rem;
             margin: 0.75rem 0 1rem 0;
-            background: rgba(255,255,255,0.035);
+            background:
+                linear-gradient(135deg, rgba(243, 232, 220, 0.11), rgba(216, 183, 216, 0.07)),
+                rgba(32, 21, 34, 0.44);
+            box-shadow: 0 18px 42px rgba(20, 12, 22, 0.24);
+        }
+
+        .od-hero h3 {
+            margin-top: 0;
         }
 
         .od-muted {
-            color: rgba(255,255,255,0.68);
+            color: var(--od-ink-soft);
             font-size: 0.92rem;
+        }
+
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            border-color: var(--od-border);
+            border-radius: 8px;
+            background: var(--od-surface-soft);
+        }
+
+        .stButton > button {
+            border-radius: 8px;
+            border: 1px solid rgba(216, 183, 216, 0.44);
+            background: linear-gradient(135deg, rgba(216, 183, 216, 0.22), rgba(230, 190, 183, 0.16));
+            color: var(--od-parchment);
+            box-shadow: 0 8px 20px rgba(20, 12, 22, 0.22);
+        }
+
+        .stButton > button:hover {
+            border-color: rgba(243, 232, 220, 0.62);
+            background: linear-gradient(135deg, rgba(216, 183, 216, 0.30), rgba(157, 170, 138, 0.18));
+            color: #fff7ef;
+        }
+
+        textarea, input {
+            border-radius: 8px !important;
+        }
+
+        div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] {
+            border-color: rgba(230, 190, 183, 0.28) !important;
+        }
+
+        [data-testid="stProgress"] > div > div {
+            background-color: var(--od-moss);
         }
 
         @media (max-width: 768px) {
             .block-container {
                 padding-left: 1rem;
                 padding-right: 1rem;
+            }
+
+            .od-app-title {
+                font-size: 2.25rem;
             }
         }
         </style>
@@ -106,13 +383,28 @@ def inject_clean_css():
 
 
 def show_app_header():
-    st.title("OpenDoor")
-    st.caption("Open the door. Find your house.")
+    st.markdown(
+        """
+        <div class="od-app-header">
+            <h1 class="od-app-title">OpenDoor</h1>
+            <div class="od-app-subtitle">Open the door. Find your house.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def show_health_check():
     if not CONFIG.show_admin_diagnostics:
         return
+
+    actor = get_current_user_email()
+
+    if not can_view_admin_page(actor):
+        log_admin_access(actor, "Admin Diagnostics", False)
+        return
+
+    log_admin_access(actor, "Admin Diagnostics", True)
 
     with st.expander("Admin Diagnostics", expanded=False):
         health = run_beta_health_check()
@@ -130,55 +422,149 @@ def show_health_check():
 
 
 def show_sidebar():
-    st.sidebar.header("OpenDoor")
-
+    current_email = get_current_user_email()
     profile = get_active_profile()
+    active_realm_id = st.session_state.get("active_realm") or "study"
+    active_realm = get_realm_by_id(active_realm_id) or get_realm_by_id("study")
+
+    st.sidebar.markdown(
+        """
+        <div class="od-sidebar-brand">
+            <div class="od-small">local beta</div>
+            <div class="od-sidebar-title">OpenDoor</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if is_local_beta_environment():
+        st.sidebar.text_input(
+            "Current user",
+            value=current_email,
+            key="user_email",
+        )
+
+    st.sidebar.markdown(
+        f"""
+        <div class="od-side-panel">
+            <div class="od-side-label">Current door</div>
+            <div class="od-side-value">{active_realm['realm']} / {active_realm['title']}</div>
+            <div class="od-side-note">{active_realm['description']}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     if profile:
-        st.sidebar.success(f"Active profile: {profile.name}")
+        st.sidebar.markdown(
+            f"""
+            <div class="od-side-panel">
+                <div class="od-side-label">Profile</div>
+                <div class="od-side-value">{profile.name}</div>
+                <div class="od-side-note">{profile.level}</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
     else:
-        st.sidebar.warning("No profile yet")
-        st.sidebar.caption("Quick chat still works. Create a profile for adaptive lessons.")
+        st.sidebar.markdown(
+            """
+            <div class="od-side-panel">
+                <div class="od-side-label">Profile</div>
+                <div class="od-side-value">No profile yet</div>
+                <div class="od-side-note">Quick answers still work. Profile memory unlocks adaptive lessons.</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-    st.sidebar.divider()
+    dataset_status = conversation_dataset_status()
+    st.sidebar.markdown(
+        f"""
+        <div class="od-side-panel">
+            <div class="od-side-label">Conversation memory</div>
+            <div class="od-side-value">{dataset_status['examples']} examples</div>
+            <div class="od-side-note">{dataset_status['files']} local dataset files loaded.</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    log_session_start_once()
 
     page_options = [
         "Home",
         "Chat",
         "Profile",
         "Study + Homework",
+        "Achievements",
+        "Build Rules",
     ]
+
+    if current_user_is_admin():
+        page_options.append("Fix Logs")
+        st.sidebar.success("Admin mode")
 
     current_page = st.session_state.get("active_page", "Home")
 
     if current_page not in page_options:
         current_page = "Home"
 
+    st.sidebar.markdown("### Navigation doors")
     page = st.sidebar.radio(
-        "Navigation",
+        "Navigation doors",
         page_options,
         index=page_options.index(current_page),
+        label_visibility="collapsed",
     )
 
     st.session_state["active_page"] = page
 
-    st.sidebar.divider()
-    st.sidebar.caption("Public beta. Debug details are hidden from normal users.")
+    st.sidebar.markdown("### Session")
 
+    if st.sidebar.button("Start New Session", use_container_width=True):
+        snapshot = start_new_lightweight_session(st.session_state)
+        write_audit_event(
+            event_type="new_session_started",
+            actor=get_current_user_email(),
+            status="allowed",
+            message="New lightweight session started.",
+            metadata={"snapshot_id": snapshot.session_id},
+        )
+        profile = get_active_profile()
+        updates = evaluate_basic_achievements("new_session_started", profile=profile)
+        st.session_state["achievement_updates"] = [
+            item.title
+            for item in updates
+            if item.unlocked and not getattr(item, "metadata_already_unlocked", False)
+        ]
+        st.sidebar.success("New lightweight session started.")
+        st.sidebar.caption(f"Saved snapshot: {snapshot.active_topic or 'general session'}")
+        st.rerun()
+
+    st.sidebar.caption("Private/debug doors only appear for admins.")
     return page
 
-
-def run_quick_answer(message: str) -> str:
+def run_quick_answer(message: str, history=None) -> str:
     decision = check_text_safety(message)
 
     if not decision.allowed:
         restrictions = "\n".join(f"- {item}" for item in decision.restrictions)
         return f"I cannot help with that request.\n\nReason: {decision.reason}\n\n{restrictions}"
 
-    quick_answer = build_quick_answer(message)
-    profile = get_active_profile()
+    history = history if history is not None else st.session_state.get("chat_history", [])
+    contextual_message = build_contextual_query(message, history=history)
+    conversation_hits = retrieve_conversation_context(message, history=history, limit=3)
 
-    return format_quick_answer(quick_answer, profile=profile)
+    quick_answer = build_quick_answer(contextual_message)
+    profile = get_active_profile()
+    formatted = format_quick_answer(quick_answer, profile=profile)
+    context_note = format_conversation_context(conversation_hits)
+
+    if context_note:
+        formatted += f"\n\n**Local conversation context:**\n{context_note}"
+
+    return formatted
 
 
 def build_lesson_from_topic(topic: str, use_rag: bool = True):
@@ -263,12 +649,27 @@ def show_home_action_center():
         unsafe_allow_html=True,
     )
 
-    user_input = st.text_area(
+    enter_prompt = str(st.query_params.get("home_enter_prompt", "") or "").strip()
+    if enter_prompt:
+        st.session_state["home_input_box"] = enter_prompt
+        st.session_state["home_input"] = enter_prompt
+        st.session_state["home_enter_autorun"] = True
+        try:
+            del st.query_params["home_enter_prompt"]
+        except KeyError:
+            pass
+        st.rerun()
+
+    if "home_input_box" not in st.session_state:
+        st.session_state["home_input_box"] = st.session_state.get("home_input", "")
+
+    install_home_enter_submit_bridge()
+
+    user_input = st.text_input(
         "What do you want to learn, ask, or review?",
-        value=st.session_state.get("home_input", ""),
         placeholder="Example: how do I start a plumbing career?",
-        height=110,
         key="home_input_box",
+        on_change=request_home_autorun,
     )
 
     st.session_state["home_input"] = user_input
@@ -291,9 +692,11 @@ def show_home_action_center():
     )
 
     if action == "Review homework":
+        if "home_review_box" not in st.session_state:
+            st.session_state["home_review_box"] = st.session_state.get("home_review_text", "")
+
         review_text = st.text_area(
             "Paste the homework answer or Feynman explanation here",
-            value=st.session_state.get("home_review_text", ""),
             height=160,
             key="home_review_box",
         )
@@ -305,14 +708,14 @@ def show_home_action_center():
         run_button = st.button("Run OpenDoor", type="primary", use_container_width=True)
 
     with col2:
-        clear_button = st.button("Clear", use_container_width=True)
+        clear_button = st.button("Clear", use_container_width=True, on_click=clear_home_action_state)
 
     if clear_button:
-        st.session_state["home_input"] = ""
-        st.session_state["home_review_text"] = ""
         st.rerun()
 
-    if not run_button:
+    run_requested = run_button or st.session_state.pop("home_enter_autorun", False)
+
+    if not run_requested:
         return
 
     if not user_input.strip():
@@ -321,13 +724,24 @@ def show_home_action_center():
 
     try:
         if action == "Quick answer":
-            answer = run_quick_answer(user_input)
+            history = list(st.session_state["chat_history"])
+            answer = run_quick_answer(user_input, history=history)
             st.session_state["chat_history"].append({"role": "user", "content": user_input})
             st.session_state["chat_history"].append({"role": "assistant", "content": answer})
 
             with st.container(border=True):
                 st.markdown("### Quick answer")
                 st.write(answer)
+
+            updates = evaluate_basic_achievements(
+                event_type="quick_answer",
+                profile=get_active_profile(),
+            )
+            st.session_state["achievement_updates"] = [
+                item.title
+                for item in updates
+                if item.unlocked and not getattr(item, "metadata_already_unlocked", False)
+            ]
 
             log_beta_event(
                 event_type="home_quick_answer",
@@ -339,6 +753,16 @@ def show_home_action_center():
             assignment, retrieved_chunks = build_lesson_from_topic(user_input, use_rag=use_rag)
 
             if assignment:
+                updates = evaluate_basic_achievements(
+                    event_type="lesson_built",
+                    profile=get_active_profile(),
+                    assignment=assignment,
+                )
+                st.session_state["achievement_updates"] = [
+                    item.title
+                    for item in updates
+                    if item.unlocked and not getattr(item, "metadata_already_unlocked", False)
+                ]
                 st.success("Lesson built. Scroll down or open Study + Homework to keep working.")
                 show_lesson_card(assignment, retrieved_chunks)
 
@@ -353,54 +777,33 @@ def show_home_action_center():
 
             if not decision.allowed:
                 st.error(decision.reason)
-
-                for restriction in decision.restrictions:
-                    st.warning(restriction)
-
                 return
 
-            intent = normalize_intent(user_input)
+            review = review_homework_response(user_input, review_text)
+            st.markdown("### Homework review")
+            st.write(format_homework_review(review))
 
-            if intent.needs_clarification:
-                st.warning(intent.clarification_question)
-                return
-
-            review = review_homework_response(
-                topic=intent.clean_topic,
-                response=review_text,
+            updates = evaluate_basic_achievements(
+                event_type="homework_reviewed",
+                profile=get_active_profile(),
             )
-
-            with st.container(border=True):
-                st.markdown("### Homework review")
-                st.text(format_homework_review(review))
-
-            frustration_signal = detect_basic_frustration(review_text)
-
-            if frustration_signal:
-                st.warning(frustration_signal)
-                st.info(
-                    format_tutor_feedback(
-                        correct_piece="You submitted enough text for OpenDoor to inspect your reasoning.",
-                        weak_piece="The response shows signs that the current explanation may not be landing.",
-                        next_step="Try a shorter explanation style or ask OpenDoor to explain it another way.",
-                    )
-                )
+            st.session_state["achievement_updates"] = [
+                item.title
+                for item in updates
+                if item.unlocked and not getattr(item, "metadata_already_unlocked", False)
+            ]
 
             log_beta_event(
-                event_type="home_homework_review",
-                message="Home homework review completed.",
-                metadata={
-                    "topic": intent.clean_topic,
-                    "label": review.label,
-                    "score": review.score,
-                },
+                event_type="homework_reviewed",
+                message="Homework reviewed from Home.",
+                metadata={"topic_length": len(user_input), "response_length": len(review_text)},
             )
 
     except Exception as error:
         log_beta_error(
             error=error,
             user_action="home_action_center",
-            metadata={"action": action, "input_length": len(user_input)},
+            metadata={"action": action, "message_length": len(user_input)},
         )
 
         st.error(safe_error_message(error))
@@ -409,11 +812,36 @@ def show_home_action_center():
             st.exception(error)
 
 
+def show_selected_realm_panel(realm_id: str | None) -> None:
+    realm = get_realm_by_id(realm_id) or get_realm_by_id("study")
+    action = realm.get("action_label", "Use Start Here")
+    st.markdown(
+        f"""
+        <div class="od-selected-door">
+            <div class="od-kicker">Selected door</div>
+            <h3>{realm['realm']} / {realm['title']}</h3>
+            <p><strong>What it does:</strong> {realm['description']}</p>
+            <p><strong>Next action:</strong> {action}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def show_home_page():
     st.header("Home")
     st.caption("One place to start. Ask, learn, or review.")
 
+    active_realm = st.session_state.get("active_realm") or "study"
+    selected_realm = render_yggdrasil_shell(active_realm=active_realm)
+
+    if selected_realm:
+        st.session_state["active_realm"] = selected_realm
+        active_realm = selected_realm
+
+    show_selected_realm_panel(active_realm)
     show_home_action_center()
+    show_latest_session_snapshot()
 
     st.divider()
 
@@ -495,23 +923,20 @@ def show_home_page():
             for path in build_path_direction(assignment.topic):
                 st.markdown(f"- {path}")
 
-
 def show_chat_page():
     st.header("Chat")
     st.caption("Ask quick questions without creating homework or a full course.")
 
-    prompt = st.text_input(
-        "Quick question",
-        placeholder="Example: what is the first law of thermodynamics?",
-    )
+    prompt = st.chat_input("Ask OpenDoor")
 
-    if st.button("Ask", type="primary"):
+    if prompt:
         if not prompt.strip():
             st.error("Type a question first.")
             return
 
         try:
-            answer = run_quick_answer(prompt)
+            history = list(st.session_state["chat_history"])
+            answer = run_quick_answer(prompt, history=history)
             st.session_state["chat_history"].append({"role": "user", "content": prompt})
             st.session_state["chat_history"].append({"role": "assistant", "content": answer})
             st.rerun()
@@ -541,7 +966,9 @@ def show_profile_page():
     st.header("Profile")
     st.caption("Create the learner model. This is what lets OpenDoor adapt.")
 
-    existing_profiles = list_profiles()
+    current_email = get_current_user_email()
+    is_admin = current_user_is_admin()
+    existing_profiles = get_visible_profile_names_for_current_user()
 
     with st.container(border=True):
         st.subheader("Guided start")
@@ -623,6 +1050,7 @@ def show_profile_page():
                     strong_topics_raw=strong_topics,
                     current_streak=current_streak,
                     last_review_date=last_review_date or None,
+                    owner_email=current_email,
                 )
 
                 if CONFIG.allow_profile_saving:
@@ -632,6 +1060,7 @@ def show_profile_page():
                     st.info("Profile saving is disabled in this environment.")
 
                 st.session_state["profile"] = profile
+                log_profile_access(current_email, get_profile_owner_email(profile) or current_email, True)
 
                 seed_topic = profile.weak_topics[0] if profile.weak_topics else profile.goals
 
@@ -644,6 +1073,16 @@ def show_profile_page():
                 )
 
                 st.session_state["onboarding_card"] = onboarding_card
+                updates = evaluate_basic_achievements(
+                    event_type="profile_saved",
+                    profile=profile,
+                )
+                st.session_state["achievement_updates"] = [
+                    item.title
+                    for item in updates
+                    if item.unlocked and not getattr(item, "metadata_already_unlocked", False)
+                ]
+
 
                 log_beta_event(
                     event_type="profile_saved",
@@ -667,14 +1106,36 @@ def show_profile_page():
                     st.exception(error)
 
     if existing_profiles:
-        with st.expander("Load existing profile", expanded=False):
+        expander_title = "Admin profile inspector" if is_admin else "Load your profile"
+
+        with st.expander(expander_title, expanded=False):
             selected_name = st.selectbox("Saved profiles", existing_profiles)
 
             if st.button("Load Profile"):
                 try:
                     profile = load_profile(selected_name)
+                    owner_email = get_profile_owner_email(profile)
+                    allowed = can_view_profile(current_email, owner_email)
+                    log_profile_access(current_email, owner_email or selected_name, allowed)
+
+                    if not allowed:
+                        write_audit_event(
+                            event_type="access_denied",
+                            actor=current_email,
+                            status="denied",
+                            message="Profile load denied.",
+                            metadata={"requested_profile": selected_name},
+                        )
+                        st.warning("You can only view your own learner profile.")
+                        st.json(redact_profile_for_public(profile))
+                        return
+
                     st.session_state["profile"] = profile
                     st.success(f"Loaded {profile.name}")
+
+                    if is_admin:
+                        log_admin_access(current_email, "Admin profile inspector", True)
+                        st.json(profile_to_admin_view(profile))
 
                     log_beta_event(
                         event_type="profile_loaded",
@@ -696,17 +1157,42 @@ def show_profile_page():
         st.divider()
         st.subheader("Your starting point")
 
+        owner_email = get_profile_owner_email(profile) or current_email
+        allowed = can_view_profile(current_email, owner_email)
+        log_key = f"{current_email}:{owner_email}:{allowed}"
+
+        if st.session_state.get("profile_view_logged_for") != log_key:
+            log_profile_access(current_email, owner_email, allowed)
+            st.session_state["profile_view_logged_for"] = log_key
+
+        if not allowed:
+            write_audit_event(
+                event_type="access_denied",
+                actor=current_email,
+                status="denied",
+                message="Profile render denied.",
+                metadata={"owner": owner_email},
+            )
+            st.warning("This learner profile is private.")
+            st.json(redact_profile_for_public(profile))
+            return
+
+        profile_view = profile_to_admin_view(profile) if is_admin else profile_to_owner_view(profile)
+
         with st.container(border=True):
-            st.write(f"**Learner:** {profile.name}")
-            st.write(f"**Level:** {profile.level}")
-            st.write(f"**Goal:** {profile.goals or 'Not set yet'}")
-            st.write(f"**Examples that help:** {profile.analogy_preferences or 'Not set yet'}")
+            st.write(f"**Learner:** {profile_view.get('name', 'Unknown')}")
+            st.write(f"**Level:** {profile_view.get('level', 'Not set yet')}")
+            st.write(f"**Goal:** {profile_view.get('goals') or 'Not set yet'}")
+            st.write(f"**Examples that help:** {profile_view.get('analogy_preferences') or 'Not set yet'}")
 
-            if profile.weak_topics:
-                st.write(f"**Things to repair:** {', '.join(profile.weak_topics)}")
+            weak_topics = profile_view.get("weak_topics") or []
+            strong_topics = profile_view.get("strong_topics") or []
 
-            if profile.strong_topics:
-                st.write(f"**Strengths:** {', '.join(profile.strong_topics)}")
+            if weak_topics:
+                st.write(f"**Things to repair:** {', '.join(weak_topics)}")
+
+            if strong_topics:
+                st.write(f"**Strengths:** {', '.join(strong_topics)}")
 
         onboarding_card = st.session_state.get("onboarding_card")
 
@@ -864,11 +1350,11 @@ def show_study_page():
 
     if uploaded_file:
         try:
-            saved_upload = save_uploaded_file(uploaded_file)
+            saved_upload = save_uploaded_file(uploaded_file, owner_email=get_current_user_email())
 
             st.success("File uploaded.")
 
-            if CONFIG.show_admin_diagnostics:
+            if CONFIG.show_admin_diagnostics and current_user_is_admin():
                 st.caption(f"Saved to: {saved_upload.display_path}")
 
             st.caption(f"Size: {saved_upload.size_bytes} bytes")
@@ -982,9 +1468,123 @@ def show_study_page():
                 st.exception(error)
 
 
+
+def show_achievements_page():
+    st.header("Achievements")
+    st.caption("Goals, unlocked doors, streaks, repair milestones, and builder progress.")
+
+    profile = get_active_profile()
+    profile_name = getattr(profile, "name", "local_beta_user") if profile else "local_beta_user"
+
+    achievements = load_achievements(profile_name)
+    unlocked = [item for item in achievements.values() if item.unlocked]
+    locked = [item for item in achievements.values() if not item.unlocked]
+
+    updates = st.session_state.get("achievement_updates", [])
+
+    if updates:
+        st.success("New unlocks: " + ", ".join(updates))
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.subheader("Unlocked")
+
+        if not unlocked:
+            st.info("No achievements unlocked yet. Open a door first.")
+
+        for item in unlocked:
+            with st.container(border=True):
+                st.markdown(f"### {item.title}")
+                st.write(item.description)
+                st.caption(f"Category: {item.category}")
+
+                if item.unlocked_at:
+                    st.caption(f"Unlocked: {item.unlocked_at}")
+
+    with col2:
+        st.subheader("In Progress")
+
+        for item in locked:
+            with st.container(border=True):
+                st.markdown(f"### {item.title}")
+                st.write(item.description)
+                st.progress(min(1.0, item.progress / max(1, item.target)))
+                st.caption(f"{item.progress}/{item.target} • {item.category}")
+
+
+def show_build_rules_page():
+    st.header("OpenDoor Build Rules")
+    st.caption("Rules to avoid generic AI slop, fake confidence, and overbuilt features.")
+
+    for rule in get_quality_rules():
+        with st.container(border=True):
+            st.markdown(f"### {rule.title}")
+            st.write(f"**Rule:** {rule.rule}")
+            st.write(f"**Why it matters:** {rule.why_it_matters}")
+            st.write(f"**Check:** {rule.check}")
+
+    st.divider()
+    st.markdown("### Current direction")
+    st.write(
+        "Keep Streamlit for the beta shell. Add modular routing, memory-safe sessions, "
+        "achievements, and data-backed learning objects first. Move to JavaScript/React only "
+        "when the interaction model is proven."
+    )
+
+
+
+
+def show_fix_logs_page():
+    actor = get_current_user_email()
+    allowed = can_view_admin_page(actor)
+    log_admin_access(actor, "Fix Logs", allowed)
+
+    if not allowed:
+        write_audit_event(
+            event_type="access_denied",
+            actor=actor,
+            status="denied",
+            message="Fix logs page denied.",
+            metadata={"page": "Fix Logs"},
+        )
+        st.error("Fix logs are admin-only.")
+        return
+
+    st.header("Fix Logs")
+    st.caption("Honest statuses only: planned, scaffolded, applied, verified, failed, skipped, or blocked.")
+    path = CONFIG.project_root / "docs" / "private" / "fix_log.md"
+
+    if not path.exists():
+        st.info("No fix log has been created yet.")
+        return
+
+    st.markdown(path.read_text(encoding="utf-8"))
+
+
+def show_latest_session_snapshot():
+    snapshot = st.session_state.get("last_snapshot") or load_latest_snapshot()
+
+    if not snapshot:
+        return
+
+    with st.expander("Last lightweight session", expanded=False):
+        st.write(snapshot.last_summary)
+
+        if snapshot.next_best_action:
+            st.write(f"**Next best action:** {snapshot.next_best_action}")
+
+        if snapshot.weak_spots:
+            st.write(f"**Weak spots:** {', '.join(snapshot.weak_spots)}")
+
+        if snapshot.strong_spots:
+            st.write(f"**Strong spots:** {', '.join(snapshot.strong_spots)}")
+
+
 def main():
     init_state()
     inject_clean_css()
+    inject_global_theme()
     show_app_header()
     show_health_check()
 
@@ -998,6 +1598,12 @@ def main():
         show_profile_page()
     elif page == "Study + Homework":
         show_study_page()
+    elif page == "Achievements":
+        show_achievements_page()
+    elif page == "Build Rules":
+        show_build_rules_page()
+    elif page == "Fix Logs":
+        show_fix_logs_page()
 
 
 if __name__ == "__main__":

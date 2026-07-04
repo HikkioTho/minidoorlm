@@ -20,8 +20,12 @@ data/training_candidates/
 data/quarantine/
 data/sources/private/
 
+*.sqlite3
+*.log
+.env
+.env.local
 .streamlit/secrets.toml
 config/feature_flags.local.json
 
-runtime/
-*.sqlite3
+frontend/node_modules/
+frontend/dist/

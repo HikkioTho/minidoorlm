@@ -13,6 +13,7 @@ class StudentProfile:
     level: str
     goals: str
     analogy_preferences: str
+    owner_email: str = ""
     weak_topics: List[str] = field(default_factory=list)
     strong_topics: List[str] = field(default_factory=list)
     current_streak: int = 0
@@ -104,12 +105,14 @@ def build_profile(
     strong_topics_raw: str,
     current_streak: int = 0,
     last_review_date: Optional[str] = None,
+    owner_email: str = "",
 ) -> StudentProfile:
     return StudentProfile(
         name=name.strip(),
         level=level.strip(),
         goals=goals.strip(),
         analogy_preferences=analogy_preferences.strip(),
+        owner_email=owner_email.strip(),
         weak_topics=clean_topic_list(weak_topics_raw),
         strong_topics=clean_topic_list(strong_topics_raw),
         current_streak=max(0, int(current_streak)),
