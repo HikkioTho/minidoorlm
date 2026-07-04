@@ -102,3 +102,27 @@
 - fix: Added a runtime SQLite store, importer, SQL-first retrieval, and dataset status with database counts.
 - verification: Imported 5 seed examples into `runtime/conversation/opendoor_conversation.sqlite3`, py_compile passed, `tests/conversation_sql_smoke_test.py` passed, `/api/conversation-datasets` reported 5 SQL examples, and quick-answer API returned conversation-context matches.
 - follow_up: Add admin-only upload/import controls for curated datasets.
+
+
+### friends_beta_deploy_kit
+- timestamp: 2026-07-03T00:00:00-04:00
+- change_id: friends_beta_deploy_kit
+- title: Add friends-beta deployment configuration.
+- status: verified
+- files_touched: .streamlit/config.toml, .env.example, render.yaml, README.md, docs/private/friends_beta_deploy.md
+- problem: The repo had deployable Python code but no clear beta deployment wiring for friend testing.
+- fix: Added Streamlit config, Render blueprint, environment example, README deploy notes, and a private friends-beta checklist.
+- verification: py_compile passed for opendoor_beta.py, beta_config.py, and backend_api.py; deployment files were reviewed for Streamlit Cloud and Render friend-beta paths.
+- follow_up: Add real auth and persistent storage before broad public launch.
+
+
+### foundation_learning_seed_pack
+- timestamp: 2026-07-03T00:00:00-04:00
+- change_id: foundation_learning_seed_pack
+- title: Add foundation learning-object seed pack.
+- status: verified
+- files_touched: data/learning_packs/opendoor_foundation_seed.json, learning_search.py, quick_answer_engine.py, tests/learning_seed_smoke_test.py
+- problem: OpenDoor's quick-answer brain still felt too small for friend beta testing.
+- fix: Added a curated local learning-object pack, auto-imported seed packs into the SQLite learning store on first search, weighted topic/alias matches, and wired quick answers to query the learning database before falling back.
+- verification: `learning_pack_importer.py` imported 29 learning objects, py_compile passed, `tests/learning_seed_smoke_test.py` passed, `what is fastapi` returned a learning-database quick answer, and `what is a python dictionary` ranked Python dictionary first.
+- follow_up: Add measured evals and larger curated subject packs before claiming model-level intelligence gains.

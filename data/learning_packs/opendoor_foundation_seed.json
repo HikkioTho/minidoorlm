@@ -1,0 +1,987 @@
+{
+  "pack_id": "opendoor_foundation_seed_v1",
+  "description": "Small curated foundation pack for OpenDoor beta quick answers and learning support.",
+  "learning_objects": [
+    {
+      "id": "qa_python_function",
+      "domain": "programming",
+      "category": "python",
+      "subcategory": "basics",
+      "topic": "Python function",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "A Python function is a named block of reusable code.",
+      "answer": "A Python function packages steps under a name so you can reuse them. `def greet(name): return f\"Hi {name}\"` creates a function; calling `greet(\"Sam\")` runs it and returns a value.",
+      "first_door": "Run one tiny function and print its return value.",
+      "next_step": "Write a function that takes two numbers and returns their sum.",
+      "safety_level": "general",
+      "aliases": [
+        "def",
+        "function",
+        "python method",
+        "return"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "unlocks": [
+        "parameters",
+        "return values",
+        "modules"
+      ],
+      "misconceptions": [
+        "A function is not run when it is defined; it runs when called."
+      ],
+      "learning_questions": [
+        "What is the difference between defining and calling a function?"
+      ],
+      "practice_tasks": [
+        "Write `double(number)` and test it with 3 inputs."
+      ],
+      "review_tags": [
+        "python",
+        "functions"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_python_list",
+      "domain": "programming",
+      "category": "python",
+      "subcategory": "data_structures",
+      "topic": "Python list",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "A list stores ordered items and can be changed.",
+      "answer": "A Python list is an ordered, mutable collection. Use it when you need to keep multiple values together, such as `scores = [80, 92, 75]`. You can append, remove, loop over, and index list items.",
+      "first_door": "Create a list and loop through it.",
+      "next_step": "Compare list, tuple, set, and dictionary.",
+      "safety_level": "general",
+      "aliases": [
+        "array",
+        "python array",
+        "append",
+        "index"
+      ],
+      "prerequisites": [
+        "variables"
+      ],
+      "unlocks": [
+        "loops",
+        "list comprehensions"
+      ],
+      "misconceptions": [
+        "A list index starts at 0, not 1."
+      ],
+      "learning_questions": [
+        "Why does `items[0]` return the first item?"
+      ],
+      "practice_tasks": [
+        "Make a list of 5 topics and print each one."
+      ],
+      "review_tags": [
+        "python",
+        "lists"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_python_dictionary",
+      "domain": "programming",
+      "category": "python",
+      "subcategory": "data_structures",
+      "topic": "Python dictionary",
+      "object_type": "quick_answer",
+      "difficulty": "beginner_plus",
+      "content": "A dictionary maps keys to values.",
+      "answer": "A Python dictionary stores key-value pairs, like `profile = {\"name\": \"Alex\", \"level\": \"beginner\"}`. Use it when you want to look up information by a label instead of by position.",
+      "first_door": "Build a dictionary with 3 keys and read one value.",
+      "next_step": "Practice `.get()`, updating values, and looping through `.items()`.",
+      "safety_level": "general",
+      "aliases": [
+        "dict",
+        "key value",
+        "mapping",
+        "hash map"
+      ],
+      "prerequisites": [
+        "variables",
+        "strings"
+      ],
+      "unlocks": [
+        "JSON",
+        "API payloads"
+      ],
+      "misconceptions": [
+        "A dictionary is not ordered by numeric index like a list."
+      ],
+      "learning_questions": [
+        "When would a dictionary be better than a list?"
+      ],
+      "practice_tasks": [
+        "Create a learner profile dictionary and print its goal."
+      ],
+      "review_tags": [
+        "python",
+        "dict"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_sql_join",
+      "domain": "data",
+      "category": "sql",
+      "subcategory": "queries",
+      "topic": "SQL JOIN",
+      "object_type": "quick_answer",
+      "difficulty": "beginner_plus",
+      "content": "A JOIN combines rows from related tables.",
+      "answer": "A SQL JOIN combines rows from two tables using a related column. Example: join `students` to `assignments` on `student_id` so each assignment can be shown with the student's name.",
+      "first_door": "Draw two tiny tables and mark the shared key.",
+      "next_step": "Learn INNER JOIN first, then LEFT JOIN.",
+      "safety_level": "general",
+      "aliases": [
+        "inner join",
+        "left join",
+        "relational database",
+        "foreign key"
+      ],
+      "prerequisites": [
+        "tables",
+        "primary keys"
+      ],
+      "unlocks": [
+        "analytics queries",
+        "data modeling"
+      ],
+      "misconceptions": [
+        "A JOIN does not merge databases; it returns a query result."
+      ],
+      "learning_questions": [
+        "What column connects the two tables?"
+      ],
+      "practice_tasks": [
+        "Write a join between users and orders."
+      ],
+      "review_tags": [
+        "sql",
+        "database"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_sqlite",
+      "domain": "data",
+      "category": "sql",
+      "subcategory": "sqlite",
+      "topic": "SQLite",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "SQLite is a small file-based SQL database.",
+      "answer": "SQLite is a lightweight SQL database stored in a local file. It is useful for prototypes, desktop apps, local caches, and small beta systems because it needs no separate database server.",
+      "first_door": "Create one table and insert one row.",
+      "next_step": "Learn `CREATE TABLE`, `INSERT`, `SELECT`, and `WHERE`.",
+      "safety_level": "general",
+      "aliases": [
+        "sqlite3",
+        "local database",
+        "file database"
+      ],
+      "prerequisites": [
+        "SQL tables"
+      ],
+      "unlocks": [
+        "local persistence",
+        "app storage"
+      ],
+      "misconceptions": [
+        "SQLite is real SQL, but it is not the same deployment shape as Postgres."
+      ],
+      "learning_questions": [
+        "Why is SQLite convenient for beta apps?"
+      ],
+      "practice_tasks": [
+        "Use Python sqlite3 to create a notes table."
+      ],
+      "review_tags": [
+        "sqlite",
+        "database"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_api",
+      "domain": "programming",
+      "category": "web",
+      "subcategory": "apis",
+      "topic": "API",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "An API is a contract for software to communicate.",
+      "answer": "An API is a way for one program to ask another program for data or actions using a defined contract. In a web API, a frontend might send a request to `/api/quick-answer` and receive JSON back.",
+      "first_door": "Identify request, endpoint, payload, and response.",
+      "next_step": "Build one GET endpoint and one POST endpoint.",
+      "safety_level": "general",
+      "aliases": [
+        "endpoint",
+        "REST",
+        "request",
+        "response",
+        "JSON API"
+      ],
+      "prerequisites": [
+        "HTTP basics"
+      ],
+      "unlocks": [
+        "FastAPI",
+        "frontend backend split"
+      ],
+      "misconceptions": [
+        "An API is not always a website; it is an interface."
+      ],
+      "learning_questions": [
+        "What is the difference between a request and a response?"
+      ],
+      "practice_tasks": [
+        "Call a local health endpoint and inspect the JSON."
+      ],
+      "review_tags": [
+        "api",
+        "web"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_fastapi",
+      "domain": "programming",
+      "category": "python",
+      "subcategory": "web",
+      "topic": "FastAPI",
+      "object_type": "quick_answer",
+      "difficulty": "beginner_plus",
+      "content": "FastAPI is a Python framework for APIs.",
+      "answer": "FastAPI is a Python web framework for building APIs. It uses Python type hints and Pydantic models to validate request and response data, which makes it a good bridge between a frontend and Python logic.",
+      "first_door": "Create `/api/health` and return `{\"ok\": true}`.",
+      "next_step": "Add a POST endpoint with a Pydantic request model.",
+      "safety_level": "general",
+      "aliases": [
+        "pydantic",
+        "uvicorn",
+        "python api"
+      ],
+      "prerequisites": [
+        "Python functions",
+        "HTTP basics"
+      ],
+      "unlocks": [
+        "frontend API bridge"
+      ],
+      "misconceptions": [
+        "FastAPI is for APIs; it does not replace the whole frontend by itself."
+      ],
+      "learning_questions": [
+        "Why do request models help catch errors?"
+      ],
+      "practice_tasks": [
+        "Build a health route and test it in a browser."
+      ],
+      "review_tags": [
+        "fastapi",
+        "python"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_streamlit",
+      "domain": "programming",
+      "category": "python",
+      "subcategory": "apps",
+      "topic": "Streamlit",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Streamlit turns Python scripts into web apps.",
+      "answer": "Streamlit lets you build a web app mostly in Python. You write widgets like `st.text_input` and `st.button`, and Streamlit reruns the script when the user interacts with the app.",
+      "first_door": "Make one input, one button, and one output.",
+      "next_step": "Learn session state so values persist across reruns.",
+      "safety_level": "general",
+      "aliases": [
+        "st.session_state",
+        "python app",
+        "streamlit cloud"
+      ],
+      "prerequisites": [
+        "Python basics"
+      ],
+      "unlocks": [
+        "prototype apps",
+        "beta deployment"
+      ],
+      "misconceptions": [
+        "Streamlit reruns the script; it is not a traditional single-page frontend."
+      ],
+      "learning_questions": [
+        "Why does session state matter in Streamlit?"
+      ],
+      "practice_tasks": [
+        "Build a tiny question-answer app with one text input."
+      ],
+      "review_tags": [
+        "streamlit",
+        "python"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_cidr",
+      "domain": "networking",
+      "category": "ip_networking",
+      "subcategory": "subnetting",
+      "topic": "CIDR notation",
+      "object_type": "quick_answer",
+      "difficulty": "beginner_plus",
+      "content": "CIDR describes an IP network prefix length.",
+      "answer": "CIDR notation describes how many bits are used for the network part of an IP address. In `192.168.1.0/24`, `/24` means 24 network bits and 8 host bits.",
+      "first_door": "Compare /24 and /25 on paper.",
+      "next_step": "Learn how prefix length changes available host addresses.",
+      "safety_level": "general",
+      "aliases": [
+        "subnet",
+        "slash notation",
+        "/24",
+        "network prefix"
+      ],
+      "prerequisites": [
+        "IP address basics"
+      ],
+      "unlocks": [
+        "subnet planning"
+      ],
+      "misconceptions": [
+        "/24 is not a port; it is a prefix length."
+      ],
+      "learning_questions": [
+        "What does the number after the slash count?"
+      ],
+      "practice_tasks": [
+        "Explain the difference between /24 and /26."
+      ],
+      "review_tags": [
+        "networking",
+        "cidr"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_dns",
+      "domain": "networking",
+      "category": "web",
+      "subcategory": "dns",
+      "topic": "DNS",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "DNS maps names to network addresses.",
+      "answer": "DNS is like a naming system for the internet. It helps turn a domain name like `example.com` into the IP address a computer needs to connect.",
+      "first_door": "Look up one domain and identify its A record.",
+      "next_step": "Learn A, CNAME, MX, and TXT records.",
+      "safety_level": "general",
+      "aliases": [
+        "domain name system",
+        "A record",
+        "CNAME",
+        "domain"
+      ],
+      "prerequisites": [
+        "IP address basics"
+      ],
+      "unlocks": [
+        "web hosting",
+        "email setup"
+      ],
+      "misconceptions": [
+        "DNS does not host the website; it points traffic toward hosts."
+      ],
+      "learning_questions": [
+        "What job does an A record do?"
+      ],
+      "practice_tasks": [
+        "Explain DNS using a contacts-list analogy."
+      ],
+      "review_tags": [
+        "dns",
+        "web"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_gravity",
+      "domain": "science",
+      "category": "physics",
+      "subcategory": "forces",
+      "topic": "Gravity",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Gravity is attraction between masses.",
+      "answer": "Gravity is the attractive force between objects with mass. On Earth it pulls objects toward the ground; in space it helps keep planets, moons, and satellites in orbit.",
+      "first_door": "Compare mass and weight.",
+      "next_step": "Learn why gravity changes weight but not mass.",
+      "safety_level": "general",
+      "aliases": [
+        "force",
+        "weight",
+        "mass",
+        "orbit"
+      ],
+      "prerequisites": [
+        "forces"
+      ],
+      "unlocks": [
+        "motion",
+        "orbits"
+      ],
+      "misconceptions": [
+        "Mass and weight are related, but not identical."
+      ],
+      "learning_questions": [
+        "Why would you weigh less on the Moon?"
+      ],
+      "practice_tasks": [
+        "Explain gravity without using the word pull."
+      ],
+      "review_tags": [
+        "physics",
+        "gravity"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_photosynthesis",
+      "domain": "science",
+      "category": "biology",
+      "subcategory": "plants",
+      "topic": "Photosynthesis",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Photosynthesis lets plants make sugar using light.",
+      "answer": "Photosynthesis is how plants use sunlight, carbon dioxide, and water to make sugar. Oxygen is released as a byproduct.",
+      "first_door": "Track where the carbon in plant sugar comes from.",
+      "next_step": "Learn chloroplasts, glucose, and the role of sunlight.",
+      "safety_level": "general",
+      "aliases": [
+        "plants make food",
+        "chlorophyll",
+        "glucose"
+      ],
+      "prerequisites": [
+        "cells",
+        "energy"
+      ],
+      "unlocks": [
+        "food webs",
+        "cellular respiration"
+      ],
+      "misconceptions": [
+        "Plants do not get most of their mass from soil; carbon dioxide matters."
+      ],
+      "learning_questions": [
+        "What are the inputs and outputs of photosynthesis?"
+      ],
+      "practice_tasks": [
+        "Draw photosynthesis as a three-input process."
+      ],
+      "review_tags": [
+        "biology",
+        "plants"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_thermodynamics_first_law",
+      "domain": "science",
+      "category": "physics",
+      "subcategory": "thermodynamics",
+      "topic": "First law of thermodynamics",
+      "object_type": "quick_answer",
+      "difficulty": "beginner_plus",
+      "content": "Energy changes form but is conserved.",
+      "answer": "The first law of thermodynamics says energy is conserved: it is not created or destroyed, only transferred or changed form. Heat and work change a system's internal energy.",
+      "first_door": "Track heat, work, and internal energy in one example.",
+      "next_step": "Compare the first law with the second law.",
+      "safety_level": "general",
+      "aliases": [
+        "energy conservation",
+        "heat",
+        "work",
+        "internal energy"
+      ],
+      "prerequisites": [
+        "energy"
+      ],
+      "unlocks": [
+        "engines",
+        "entropy"
+      ],
+      "misconceptions": [
+        "Conserved energy does not mean all energy stays useful."
+      ],
+      "learning_questions": [
+        "What changes internal energy?"
+      ],
+      "practice_tasks": [
+        "Explain a piston using heat and work."
+      ],
+      "review_tags": [
+        "physics",
+        "thermodynamics"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_ohms_law",
+      "domain": "electronics",
+      "category": "circuits",
+      "subcategory": "basics",
+      "topic": "Ohm's law",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Ohm's law relates voltage, current, and resistance.",
+      "answer": "Ohm's law is `V = I * R`: voltage equals current times resistance. Voltage is electrical push, current is flow, and resistance limits the flow.",
+      "first_door": "Use `I = V / R` for one LED resistor example.",
+      "next_step": "Practice solving for V, I, and R.",
+      "safety_level": "general",
+      "aliases": [
+        "voltage",
+        "current",
+        "resistance",
+        "VIR",
+        "ohm law"
+      ],
+      "prerequisites": [
+        "basic arithmetic"
+      ],
+      "unlocks": [
+        "LED circuits",
+        "resistor sizing"
+      ],
+      "misconceptions": [
+        "A resistor does not simply use up electricity; it limits current."
+      ],
+      "learning_questions": [
+        "If resistance increases and voltage stays fixed, what happens to current?"
+      ],
+      "practice_tasks": [
+        "Find current for 5V and 220 ohms."
+      ],
+      "review_tags": [
+        "electronics",
+        "ohms law"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_resistor",
+      "domain": "electronics",
+      "category": "circuits",
+      "subcategory": "components",
+      "topic": "Resistor",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "A resistor limits current in a circuit.",
+      "answer": "A resistor limits current and creates a voltage drop. It is often used to protect parts like LEDs or to set signal levels in a circuit.",
+      "first_door": "Identify one resistor and read its color code or label.",
+      "next_step": "Connect resistors to Ohm's law.",
+      "safety_level": "general",
+      "aliases": [
+        "resistance",
+        "ohms",
+        "current limiter"
+      ],
+      "prerequisites": [
+        "current",
+        "voltage"
+      ],
+      "unlocks": [
+        "LED safety",
+        "voltage dividers"
+      ],
+      "misconceptions": [
+        "Resistors do not choose current alone; current depends on the whole circuit."
+      ],
+      "learning_questions": [
+        "Why can an LED burn out without a resistor?"
+      ],
+      "practice_tasks": [
+        "Explain what happens when resistance doubles."
+      ],
+      "review_tags": [
+        "electronics",
+        "components"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_plumbing_trap",
+      "domain": "trades",
+      "category": "plumbing",
+      "subcategory": "drainage",
+      "topic": "P-trap",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "A P-trap holds water to block sewer gas.",
+      "answer": "A P-trap is the curved pipe under a sink. It holds a small amount of water that blocks sewer gas from coming back into the room while still letting wastewater drain.",
+      "first_door": "Look under a sink and identify the curved trap.",
+      "next_step": "Learn trap, drain, vent, and cleanout as a connected system.",
+      "safety_level": "general",
+      "aliases": [
+        "sink trap",
+        "drain trap",
+        "trap",
+        "plumbing trap"
+      ],
+      "prerequisites": [
+        "drain basics"
+      ],
+      "unlocks": [
+        "drainage troubleshooting"
+      ],
+      "misconceptions": [
+        "The trap is not just a bend; it deliberately holds water."
+      ],
+      "learning_questions": [
+        "Why does the trap need water inside it?"
+      ],
+      "practice_tasks": [
+        "Explain the trap's job in one sentence."
+      ],
+      "review_tags": [
+        "plumbing",
+        "drainage"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_plumbing_shutoff_valve",
+      "domain": "trades",
+      "category": "plumbing",
+      "subcategory": "safety",
+      "topic": "Shutoff valve",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "A shutoff valve controls water flow.",
+      "answer": "A shutoff valve lets you stop water to a fixture or section of pipe. Knowing where shutoff valves are is one of the first safety skills in plumbing.",
+      "first_door": "Find the shutoff valves under one sink without touching repairs.",
+      "next_step": "Learn fixture shutoff versus main shutoff.",
+      "safety_level": "general",
+      "aliases": [
+        "water shutoff",
+        "angle stop",
+        "main shutoff"
+      ],
+      "prerequisites": [
+        "basic plumbing map"
+      ],
+      "unlocks": [
+        "safe troubleshooting"
+      ],
+      "misconceptions": [
+        "Turning off a fixture shutoff may not shut off the entire house."
+      ],
+      "learning_questions": [
+        "When would you need the main shutoff instead?"
+      ],
+      "practice_tasks": [
+        "Make a home shutoff map."
+      ],
+      "review_tags": [
+        "plumbing",
+        "safety"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_study_active_recall",
+      "domain": "learning",
+      "category": "study_skills",
+      "subcategory": "memory",
+      "topic": "Active recall",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Active recall means pulling information from memory.",
+      "answer": "Active recall means testing yourself from memory instead of just rereading. It feels harder, but that effort strengthens learning because your brain practices retrieval.",
+      "first_door": "Close the notes and answer one question from memory.",
+      "next_step": "Pair active recall with spaced repetition.",
+      "safety_level": "general",
+      "aliases": [
+        "retrieval practice",
+        "self quiz",
+        "memory practice"
+      ],
+      "prerequisites": [
+        "basic study habits"
+      ],
+      "unlocks": [
+        "spaced repetition",
+        "exam prep"
+      ],
+      "misconceptions": [
+        "Rereading can feel fluent without proving you can recall."
+      ],
+      "learning_questions": [
+        "Why does self-testing reveal gaps faster than rereading?"
+      ],
+      "practice_tasks": [
+        "Write 5 questions after a lesson and answer them tomorrow."
+      ],
+      "review_tags": [
+        "study",
+        "memory"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_spaced_repetition",
+      "domain": "learning",
+      "category": "study_skills",
+      "subcategory": "memory",
+      "topic": "Spaced repetition",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Spaced repetition reviews material over increasing intervals.",
+      "answer": "Spaced repetition means reviewing information after delays instead of cramming it all at once. The spacing makes your brain work to retrieve the idea, which helps it stick.",
+      "first_door": "Review after 1 day, 3 days, 7 days, and 14 days.",
+      "next_step": "Use active recall questions during each review.",
+      "safety_level": "general",
+      "aliases": [
+        "review schedule",
+        "forgetting curve",
+        "spaced review"
+      ],
+      "prerequisites": [
+        "active recall"
+      ],
+      "unlocks": [
+        "retention planning"
+      ],
+      "misconceptions": [
+        "Spacing is not procrastination; it is planned retrieval."
+      ],
+      "learning_questions": [
+        "Why is a delayed review useful?"
+      ],
+      "practice_tasks": [
+        "Make a four-date review plan for one topic."
+      ],
+      "review_tags": [
+        "study",
+        "retention"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_feynman_technique",
+      "domain": "learning",
+      "category": "study_skills",
+      "subcategory": "explanation",
+      "topic": "Feynman technique",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "The Feynman technique tests understanding by simple explanation.",
+      "answer": "The Feynman technique means explaining a topic in simple language, noticing where you get stuck, repairing the gap, and explaining again. If you cannot explain it plainly, you probably found the next thing to learn.",
+      "first_door": "Explain the topic to a beginner in 4 sentences.",
+      "next_step": "Circle the sentence where your explanation gets fuzzy.",
+      "safety_level": "general",
+      "aliases": [
+        "explain simply",
+        "teach it",
+        "feynman"
+      ],
+      "prerequisites": [
+        "basic topic exposure"
+      ],
+      "unlocks": [
+        "homework review",
+        "self diagnosis"
+      ],
+      "misconceptions": [
+        "Simple does not mean shallow; it means clear."
+      ],
+      "learning_questions": [
+        "Where does your explanation stop being specific?"
+      ],
+      "practice_tasks": [
+        "Write a 4-sentence explanation of one hard concept."
+      ],
+      "review_tags": [
+        "study",
+        "explanation"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_growth_mindset",
+      "domain": "learning",
+      "category": "study_skills",
+      "subcategory": "mindset",
+      "topic": "Growth mindset",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Growth mindset treats ability as improvable with effort and strategy.",
+      "answer": "Growth mindset means treating skill as something you can build with practice, feedback, and better strategies. It does not mean pretending everything is easy; it means using mistakes as information.",
+      "first_door": "Turn one mistake into a next practice step.",
+      "next_step": "Track which strategy helped, not just whether you felt smart.",
+      "safety_level": "general",
+      "aliases": [
+        "mindset",
+        "learning confidence",
+        "mistakes"
+      ],
+      "prerequisites": [
+        "reflection"
+      ],
+      "unlocks": [
+        "resilience",
+        "deliberate practice"
+      ],
+      "misconceptions": [
+        "Growth mindset is not just saying positive things."
+      ],
+      "learning_questions": [
+        "What did the mistake show you to practice next?"
+      ],
+      "practice_tasks": [
+        "Rewrite one wrong answer as a practice target."
+      ],
+      "review_tags": [
+        "study",
+        "mindset"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_resume_bullet",
+      "domain": "career",
+      "category": "job_readiness",
+      "subcategory": "resume",
+      "topic": "Resume bullet",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "A good resume bullet shows action, scope, and result.",
+      "answer": "A strong resume bullet usually has an action, the thing you worked on, and a result or evidence. Example: `Built a Streamlit study app that stores learner profiles and generates practice tasks.`",
+      "first_door": "Write one bullet using action + project + result.",
+      "next_step": "Add numbers or proof if you have them.",
+      "safety_level": "general",
+      "aliases": [
+        "resume",
+        "CV",
+        "job application",
+        "portfolio"
+      ],
+      "prerequisites": [
+        "project description"
+      ],
+      "unlocks": [
+        "job readiness",
+        "portfolio"
+      ],
+      "misconceptions": [
+        "A bullet should show evidence, not only list responsibilities."
+      ],
+      "learning_questions": [
+        "What did you build, improve, or support?"
+      ],
+      "practice_tasks": [
+        "Write 3 bullets from one project."
+      ],
+      "review_tags": [
+        "career",
+        "resume"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    },
+    {
+      "id": "qa_plumbing_career",
+      "domain": "career",
+      "category": "trades",
+      "subcategory": "plumbing",
+      "topic": "Starting a plumbing career",
+      "object_type": "quick_answer",
+      "difficulty": "beginner",
+      "content": "Plumbing careers usually start with apprenticeship, safety, tools, and local licensing rules.",
+      "answer": "To start a plumbing career, learn the basic system map first: supply, drain, vent, fixtures, traps, and shutoffs. Then look up apprenticeship or trade-school requirements in your area because plumbing is code and license driven.",
+      "first_door": "Map one sink and look up local apprentice requirements.",
+      "next_step": "Call or list three apprenticeship/trade-school options near you.",
+      "safety_level": "general",
+      "aliases": [
+        "plumber",
+        "apprenticeship",
+        "trade school",
+        "plumbing job"
+      ],
+      "prerequisites": [
+        "basic plumbing map"
+      ],
+      "unlocks": [
+        "trade career planning"
+      ],
+      "misconceptions": [
+        "A plumbing career is not just tools; it also includes code, safety, and licensing."
+      ],
+      "learning_questions": [
+        "What does your local area require for apprenticeship?"
+      ],
+      "practice_tasks": [
+        "Make a one-week first-step plan for plumbing career research."
+      ],
+      "review_tags": [
+        "career",
+        "plumbing"
+      ],
+      "source_notes": [
+        "OpenDoor seed pack"
+      ]
+    }
+  ]
+}

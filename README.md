@@ -17,6 +17,7 @@ The public beta includes:
 - Learning questions
 - Homework response review
 - Local source retrieval when a knowledge base exists
+- SQLite-backed learning-object seed knowledge base
 - Guarded public beta mode
 - Separate local-only clean lab mode
 
@@ -47,3 +48,33 @@ To run clean lab locally:
 ```powershell
 $env:OPENDOOR_ALLOW_CLEAN_LAB="local"
 streamlit run opendoor_clean.py --server.port 8503
+
+## Friends beta deploy
+
+The fastest beta path is the Python Streamlit app:
+
+```bash
+streamlit run opendoor_beta.py
+```
+
+For Streamlit Community Cloud:
+
+- Repository: `HikkioTho/minidoorlm`
+- Branch: `main`
+- Main file: `opendoor_beta.py`
+- Python dependencies: `requirements.txt`
+
+Recommended beta environment:
+
+```text
+OPENDOOR_ENV=public_beta
+OPENDOOR_SHOW_DEBUG_ERRORS=false
+OPENDOOR_SHOW_ADMIN_DIAGNOSTICS=false
+OPENDOOR_LOCAL_ADMIN=false
+OPENDOOR_ADMIN_EMAILS=you@example.com
+OPENDOOR_ALLOW_ASSIGNMENT_EXPORTS=false
+```
+
+For Render, use the included `render.yaml` blueprint. Add `OPENDOOR_ADMIN_EMAILS` in the Render dashboard before inviting testers.
+
+Friend-beta warning: there is not real account login yet. Use trusted testers and avoid collecting sensitive student data until auth and persistent storage are hardened.

@@ -333,6 +333,29 @@ def answer_basic_science(message: str) -> Optional[QuickAnswer]:
     return None
 
 
+def answer_learning_database(message: str) -> Optional[QuickAnswer]:
+    try:
+        from learning_search import find_best_quick_answer
+
+        item = find_best_quick_answer(message)
+    except Exception:
+        return None
+
+    if not item:
+        return None
+
+    answer = item.answer or item.content
+    if not answer:
+        return None
+
+    return QuickAnswer(
+        answer_type="learning_database",
+        title=item.topic,
+        answer=answer,
+        next_step=item.next_step or item.first_door or "Ask for a lesson to practice this topic.",
+    )
+
+
 def build_unknown_quick_answer(message: str) -> QuickAnswer:
     intent = normalize_intent(message)
 
@@ -381,6 +404,7 @@ def build_quick_answer(message: str) -> QuickAnswer:
         answer_plumbing_start,
         answer_conlang,
         answer_basic_science,
+        answer_learning_database,
     ]
 
     for route in quick_answer_routes:

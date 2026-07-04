@@ -4,6 +4,8 @@ from typing import List, Optional
 
 from learning_object_schema import LearningObjectSearchResult
 from learning_object_store import DEFAULT_LEARNING_DB, LearningObjectStore
+from learning_pack_importer import DEFAULT_PACK_DIR, collect_pack_files, load_pack
+from learning_object_validator import validate_learning_objects
 
 
 STOPWORDS = {
@@ -105,6 +107,28 @@ def score_text(query: str, target: str) -> float:
     return round(score, 4)
 
 
+def ensure_learning_seed_data(db_path: Path = DEFAULT_LEARNING_DB) -> int:
+    store = LearningObjectStore(db_path)
+    store.initialize()
+
+    if store.count() > 0:
+        return 0
+
+    pack_files = collect_pack_files(None, DEFAULT_PACK_DIR)
+    if not pack_files:
+        return 0
+
+    items = []
+    for pack_file in pack_files:
+        items.extend(load_pack(pack_file))
+
+    validation = validate_learning_objects(items)
+    if not validation.valid:
+        raise ValueError("Learning seed validation failed: " + "; ".join(validation.errors))
+
+    return store.bulk_upsert(items)
+
+
 def search_learning_objects(
     query: str,
     object_type: Optional[str] = None,
@@ -112,6 +136,7 @@ def search_learning_objects(
     limit: int = 5,
     db_path: Path = DEFAULT_LEARNING_DB,
 ) -> List[LearningObjectSearchResult]:
+    ensure_learning_seed_data(db_path)
     store = LearningObjectStore(db_path)
     store.initialize()
 
@@ -135,18 +160,20 @@ def search_learning_objects(
 
     for row in rows:
         item = store.row_to_object(row)
+        topic_weight = " ".join([item.topic] * 4)
+        alias_weight = " ".join(item.aliases * 3)
         searchable = " ".join(
             [
                 item.id,
                 item.domain,
                 item.category,
                 item.subcategory,
-                item.topic,
+                topic_weight,
+                alias_weight,
                 item.content,
                 item.answer,
                 item.first_door,
                 item.next_step,
-                " ".join(item.aliases),
                 " ".join(item.misconceptions),
                 " ".join(item.learning_questions),
                 " ".join(item.practice_tasks),
@@ -155,6 +182,16 @@ def search_learning_objects(
         )
 
         score = score_text(query, searchable)
+        query_terms = set(tokenize(query))
+        topic_terms = set(tokenize(item.topic))
+        alias_terms = set(tokenize(" ".join(item.aliases)))
+
+        if normalize_query(item.topic) in normalize_query(query):
+            score += 4.0
+
+        score += len(query_terms.intersection(topic_terms)) * 2.0
+        score += len(query_terms.intersection(alias_terms)) * 1.5
+        score = round(score, 4)
 
         if score <= 0:
             continue

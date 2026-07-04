@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: opendoor-beta
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run opendoor_beta.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
+    envVars:
+      - key: OPENDOOR_ENV
+        value: public_beta
+      - key: OPENDOOR_APP_NAME
+        value: OpenDoor Beta
+      - key: OPENDOOR_SHOW_DEBUG_ERRORS
+        value: false
+      - key: OPENDOOR_SHOW_ADMIN_DIAGNOSTICS
+        value: false
+      - key: OPENDOOR_LOCAL_ADMIN
+        value: false
+      - key: OPENDOOR_ALLOW_PROFILE_SAVING
+        value: true
+      - key: OPENDOOR_ALLOW_ASSIGNMENT_EXPORTS
+        value: false
+      - key: OPENDOOR_RUNTIME_DIR
+        value: runtime
+      - key: OPENDOOR_DATA_DIR
+        value: data
