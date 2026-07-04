@@ -136,3 +136,11 @@
 
 Verification:
 - `.venv\Scripts\python.exe -m py_compile opendoor_beta.py opendoor_theme.py yggdrasil_ui.py`
+
+## 2026-07-04 - Richer Yggdrasil world detail pass
+- Added more of the reference detail back in: layered tree atmosphere, realm-specific CSS glyphs, branch twigs, active pins, status tags, and selected-door portal art.
+- Expanded the Home screen with dashboard cards for continuing learning, recent sessions, and achievements.
+- Kept crafted icons and warmth while avoiding mojibake, pasted emoji badges, and generated-sounding helper copy.
+
+Verification:
+- `.venv\Scripts\python.exe -m py_compile opendoor_beta.py opendoor_theme.py yggdrasil_ui.py`

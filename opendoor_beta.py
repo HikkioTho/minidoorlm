@@ -1,3 +1,4 @@
+import html
 import os
 
 import streamlit as st
@@ -430,7 +431,7 @@ def show_sidebar():
     st.sidebar.markdown(
         """
         <div class="od-sidebar-brand">
-            <div class="od-small">local beta</div>
+            <div class="od-small">Open the door. Find your house.</div>
             <div class="od-sidebar-title">OpenDoor</div>
         </div>
         """,
@@ -446,10 +447,11 @@ def show_sidebar():
 
     st.sidebar.markdown(
         f"""
-        <div class="od-side-panel">
-            <div class="od-side-label">Current door</div>
+        <div class="od-side-panel is-current-realm">
+            <div class="od-side-label">Current realm</div>
             <div class="od-side-value">{active_realm['realm']} / {active_realm['title']}</div>
             <div class="od-side-note">{active_realm['description']}</div>
+            <div class="od-realm-active"><span></span>Active</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -843,16 +845,92 @@ def show_home_action_center():
             st.exception(error)
 
 
+def _clean_html(value) -> str:
+    return html.escape(str(value or ""))
+
+
 def show_selected_realm_panel(realm_id: str | None) -> None:
     realm = get_realm_by_id(realm_id) or get_realm_by_id("study")
     action = realm.get("action_label", "Use Start Here")
+    safe_realm = _clean_html(realm["realm"])
+    safe_title = _clean_html(realm["title"])
+    safe_description = _clean_html(realm["description"])
+    safe_action = _clean_html(action)
+    safe_status = _clean_html(realm.get("status", "Ready"))
     st.markdown(
         f"""
         <div class="od-selected-door">
-            <div class="od-kicker">Selected door</div>
-            <h3>{realm['realm']} / {realm['title']}</h3>
-            <p><strong>What it does:</strong> {realm['description']}</p>
-            <p><strong>Next action:</strong> {action}</p>
+            <div class="od-door-main">
+                <div class="od-kicker">Selected door</div>
+                <h3>{safe_realm} / {safe_title}</h3>
+                <p>{safe_description}</p>
+                <div class="od-door-tags">
+                    <span class="od-door-tag is-main">{safe_status}</span>
+                    <span class="od-door-tag">Adaptive</span>
+                    <span class="od-door-tag">Recommended</span>
+                </div>
+            </div>
+            <div class="od-door-detail">
+                <div>
+                    <span>What it does</span>
+                    <p>{safe_description}</p>
+                </div>
+                <div>
+                    <span>Next step</span>
+                    <p>{safe_action}</p>
+                </div>
+            </div>
+            <div class="od-door-art" aria-hidden="true">
+                <div class="od-door-portal"></div>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def show_home_world_cards(realm_id: str | None) -> None:
+    realm = get_realm_by_id(realm_id) or get_realm_by_id("study")
+    assignment = st.session_state.get("assignment")
+    latest_snapshot = st.session_state.get("last_snapshot") or load_latest_snapshot()
+    chat_history = st.session_state.get("chat_history", [])
+    question_count = sum(1 for item in chat_history if item.get("role") == "user")
+    achievement_updates = st.session_state.get("achievement_updates", [])
+
+    continue_title = getattr(assignment, "topic", "") or getattr(latest_snapshot, "active_topic", "") or "Build your first path"
+    continue_note = f"{realm['title']} - ready"
+    recent_title = getattr(latest_snapshot, "active_topic", "") or "No saved session yet"
+    recent_note = f"{question_count} questions in this room"
+    achievement_title = achievement_updates[-1] if achievement_updates else "First Steps"
+    achievement_note = "Open a door or start a session"
+
+    st.markdown(
+        f"""
+        <div class="od-dashboard-grid">
+            <div class="od-dash-card">
+                <div class="od-dash-media od-dash-media-path"></div>
+                <div>
+                    <h4>Continue learning</h4>
+                    <strong>{_clean_html(continue_title)}</strong>
+                    <p>{_clean_html(continue_note)}</p>
+                </div>
+            </div>
+            <div class="od-dash-card">
+                <div class="od-dash-icon is-session"></div>
+                <div>
+                    <h4>Recent sessions</h4>
+                    <strong>{_clean_html(recent_title)}</strong>
+                    <p>{_clean_html(recent_note)}</p>
+                </div>
+            </div>
+            <div class="od-dash-card">
+                <div class="od-dash-icon is-achievement"></div>
+                <div>
+                    <h4>Achievements</h4>
+                    <strong>{_clean_html(achievement_title)}</strong>
+                    <p>{_clean_html(achievement_note)}</p>
+                </div>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -872,6 +950,7 @@ def show_home_page():
 
     show_selected_realm_panel(active_realm)
     show_home_action_center()
+    show_home_world_cards(active_realm)
     show_latest_session_snapshot()
 
     st.divider()
