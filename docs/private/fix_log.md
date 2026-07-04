@@ -126,3 +126,13 @@
 - fix: Added a curated local learning-object pack, auto-imported seed packs into the SQLite learning store on first search, weighted topic/alias matches, and wired quick answers to query the learning database before falling back.
 - verification: `learning_pack_importer.py` imported 29 learning objects, py_compile passed, `tests/learning_seed_smoke_test.py` passed, `what is fastapi` returned a learning-database quick answer, and `what is a python dictionary` ranked Python dictionary first.
 - follow_up: Add measured evals and larger curated subject packs before claiming model-level intelligence gains.
+
+## 2026-07-03 - Dark Yggdrasil UI pass without AI tells
+- Reworked the Streamlit shell and Yggdrasil component toward the darker cinematic tree/map reference.
+- Removed the emoji page icon and replaced sidebar status alerts with plain designed panels.
+- Kept crafted glyph details in the world map while removing generated-sounding helper copy.
+- Preserved the Start Here input flow and Enter-submit behavior.
+- Added sidebar today metrics for sessions, questions, and streaks.
+
+Verification:
+- `.venv\Scripts\python.exe -m py_compile opendoor_beta.py opendoor_theme.py yggdrasil_ui.py`

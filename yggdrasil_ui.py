@@ -11,24 +11,24 @@ REALMS = [
         "id": "quick_answer",
         "realm": "Alfheim",
         "title": "Quick Answer",
-        "description": "Light questions, small explanations, fast sparks.",
+        "description": "Short questions and concise explanations.",
         "action_label": "Ask from Start Here",
         "status": "Ready",
         "locked": False,
         "x": 23,
-        "y": 35,
+        "y": 38,
         "curve": "M 50 78 C 43 62, 34 48, 23 35",
     },
     {
         "id": "study",
         "realm": "Midgard",
         "title": "Study Path",
-        "description": "Build lessons, practice tasks, and next steps.",
+        "description": "Lessons, practice tasks, and next steps.",
         "action_label": "Open Study + Homework",
         "status": "Core path",
         "locked": False,
-        "x": 38,
-        "y": 23,
+        "x": 51,
+        "y": 22,
         "curve": "M 50 78 C 47 58, 43 41, 38 23",
     },
     {
@@ -39,8 +39,8 @@ REALMS = [
         "action_label": "Name a weak spot",
         "status": "Needs profile",
         "locked": False,
-        "x": 22,
-        "y": 58,
+        "x": 26,
+        "y": 61,
         "curve": "M 50 82 C 39 76, 30 68, 22 58",
     },
     {
@@ -51,8 +51,8 @@ REALMS = [
         "action_label": "Open Achievements",
         "status": "Tracking",
         "locked": False,
-        "x": 62,
-        "y": 23,
+        "x": 72,
+        "y": 30,
         "curve": "M 50 78 C 54 58, 58 41, 62 23",
     },
     {
@@ -63,20 +63,20 @@ REALMS = [
         "action_label": "Paste homework below",
         "status": "Ready",
         "locked": False,
-        "x": 78,
-        "y": 37,
+        "x": 82,
+        "y": 45,
         "curve": "M 50 78 C 58 62, 68 49, 78 37",
     },
     {
         "id": "challenge",
         "realm": "Jotunheim",
         "title": "Challenge Path",
-        "description": "Harder tasks and deeper questions when ready.",
+        "description": "Harder tasks when the foundation is ready.",
         "action_label": "Build a lesson first",
         "status": "Staged",
         "locked": False,
-        "x": 79,
-        "y": 61,
+        "x": 70,
+        "y": 65,
         "curve": "M 50 82 C 62 78, 72 70, 79 61",
     },
 ]
@@ -105,14 +105,14 @@ def render_tree_hero(active_realm: str | None = None) -> None:
         <svg class="od-tree-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <defs>
                 <linearGradient id="od-trunk-gradient" x1="0" x2="1" y1="0" y2="1">
-                    <stop offset="0%" stop-color="#f1d7c6" stop-opacity="0.94" />
-                    <stop offset="52%" stop-color="#a78393" stop-opacity="0.9" />
-                    <stop offset="100%" stop-color="#6f536f" stop-opacity="0.96" />
+                    <stop offset="0%" stop-color="#f6d6b8" stop-opacity="0.96" />
+                    <stop offset="52%" stop-color="#9b6bcf" stop-opacity="0.94" />
+                    <stop offset="100%" stop-color="#432d66" stop-opacity="0.98" />
                 </linearGradient>
                 <linearGradient id="od-branch-gradient" x1="0" x2="1" y1="0" y2="0">
-                    <stop offset="0%" stop-color="#dcc0dc" stop-opacity="0.66" />
-                    <stop offset="55%" stop-color="#efc5bd" stop-opacity="0.82" />
-                    <stop offset="100%" stop-color="#a7b08e" stop-opacity="0.58" />
+                    <stop offset="0%" stop-color="#d7b8ff" stop-opacity="0.70" />
+                    <stop offset="55%" stop-color="#f3c5b3" stop-opacity="0.86" />
+                    <stop offset="100%" stop-color="#9eb487" stop-opacity="0.60" />
                 </linearGradient>
             </defs>
             <path class="od-root" d="M 50 92 C 39 93, 31 95, 18 98" />
@@ -123,10 +123,10 @@ def render_tree_hero(active_realm: str | None = None) -> None:
         </svg>
         <div class="od-canopy" id="od-canopy"></div>
         <div class="od-tree-copy">
-            <div class="od-tree-eyebrow">Yggdrasil map</div>
-            <div class="od-tree-heading">Choose the door, then type below.</div>
+            <div class="od-tree-eyebrow">YGGDRASIL</div>
+            <div class="od-tree-heading">Choose the door,<br>then begin your journey.</div>
             <div class="od-tree-body">
-                The map is the learning world. The input underneath stays the main action.
+                The map is the learning world.
             </div>
         </div>
     </div>
@@ -171,9 +171,12 @@ def render_tree_hero(active_realm: str | None = None) -> None:
         node.setAttribute("aria-label", `${{realm.realm}} ${{realm.title}}`);
         node.title = "Move this door";
         node.innerHTML = `
-            <span class="od-node-realm">${{realm.realm}}</span>
-            <strong>${{realm.title}}</strong>
-            <small>${{realm.status}}</small>
+            <span class="od-node-icon" aria-hidden="true"></span>
+            <span class="od-node-copy">
+                <span class="od-node-realm">${{realm.realm}}</span>
+                <strong>${{realm.title}}</strong>
+                <small>${{realm.status}}</small>
+            </span>
         `;
         canopy.appendChild(node);
 
@@ -222,20 +225,51 @@ def render_tree_hero(active_realm: str | None = None) -> None:
     html, body {{
         margin: 0;
         background: transparent;
-        color: #f4e8dc;
+        color: #fbf1e8;
         font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }}
 
     .od-world {{
         position: relative;
-        min-height: 500px;
+        min-height: 560px;
         overflow: hidden;
-        border: 1px solid rgba(232, 191, 184, 0.32);
+        border: 1px solid rgba(199, 162, 245, 0.34);
         border-radius: 8px;
         background:
-            linear-gradient(150deg, rgba(31, 19, 36, 0.98), rgba(73, 50, 75, 0.94) 54%, rgba(105, 78, 98, 0.88)),
-            repeating-linear-gradient(120deg, rgba(244, 232, 220, 0.045) 0 1px, transparent 1px 24px);
-        box-shadow: 0 22px 58px rgba(17, 10, 20, 0.30);
+            radial-gradient(circle at 50% 38%, rgba(141, 99, 217, 0.40), transparent 16rem),
+            radial-gradient(circle at 58% 55%, rgba(228, 178, 196, 0.22), transparent 17rem),
+            radial-gradient(circle at 18% 70%, rgba(127, 185, 199, 0.15), transparent 16rem),
+            linear-gradient(150deg, #030409 0%, #080915 42%, #151022 74%, #05060b 100%);
+        box-shadow: 0 28px 70px rgba(0, 0, 0, 0.42);
+    }}
+
+    .od-world::before {{
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background-image:
+            radial-gradient(circle, rgba(251, 241, 232, 0.65) 0 1px, transparent 1.5px),
+            radial-gradient(circle, rgba(199, 162, 245, 0.42) 0 1px, transparent 1.7px),
+            radial-gradient(circle at center, rgba(127, 185, 199, 0.14), transparent 46%);
+        background-size: 88px 88px, 146px 146px, 100% 100%;
+        background-position: 12px 16px, 48px 28px, center;
+        opacity: 0.55;
+    }}
+
+    .od-world::after {{
+        content: "";
+        position: absolute;
+        right: -3rem;
+        top: 2rem;
+        width: 18rem;
+        height: 18rem;
+        border-radius: 50%;
+        background:
+            radial-gradient(circle, transparent 0 55%, rgba(127, 185, 199, 0.08) 56%, transparent 57%),
+            repeating-radial-gradient(circle, rgba(199, 162, 245, 0.22) 0 1px, transparent 1px 8px);
+        opacity: 0.42;
+        filter: blur(0.2px);
     }}
 
     .od-grain {{
@@ -243,9 +277,10 @@ def render_tree_hero(active_realm: str | None = None) -> None:
         inset: 0;
         pointer-events: none;
         background:
-            linear-gradient(28deg, rgba(216, 183, 216, 0.16), transparent 34%, rgba(169, 178, 142, 0.10)),
-            repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.024) 0 1px, transparent 1px 5px);
-        opacity: 0.9;
+            radial-gradient(circle at 51% 35%, rgba(246, 214, 184, 0.19), transparent 11rem),
+            radial-gradient(circle at 48% 61%, rgba(141, 99, 217, 0.22), transparent 15rem),
+            linear-gradient(28deg, rgba(214, 181, 123, 0.07), transparent 35%, rgba(158, 180, 135, 0.06));
+        opacity: 0.95;
     }}
 
     .od-tree-svg {{
@@ -254,6 +289,7 @@ def render_tree_hero(active_realm: str | None = None) -> None:
         width: 100%;
         height: 100%;
         overflow: visible;
+        filter: drop-shadow(0 0 22px rgba(141, 99, 217, 0.34));
     }}
 
     .od-trunk,
@@ -266,30 +302,32 @@ def render_tree_hero(active_realm: str | None = None) -> None:
     }}
 
     .od-trunk-shadow {{
-        stroke: rgba(20, 12, 22, 0.46);
-        stroke-width: 9;
+        stroke: rgba(0, 0, 0, 0.55);
+        stroke-width: 10;
     }}
 
     .od-trunk {{
         stroke: url(#od-trunk-gradient);
-        stroke-width: 6.5;
+        stroke-width: 7.2;
         animation: odTreeBreathe 8s ease-in-out infinite;
     }}
 
     .od-root {{
-        stroke: rgba(232, 191, 184, 0.35);
-        stroke-width: 1.6;
+        stroke: rgba(246, 214, 184, 0.38);
+        stroke-width: 1.75;
     }}
 
     .od-branch {{
         stroke: url(#od-branch-gradient);
-        stroke-width: 1.45;
+        stroke-width: 1.55;
         animation: odBranchSway 5.4s ease-in-out infinite;
         transform-origin: 50% 80%;
+        filter: drop-shadow(0 0 9px rgba(141, 99, 217, 0.24));
     }}
 
     .od-branch.is-active {{
-        stroke-width: 2.2;
+        stroke-width: 2.35;
+        filter: drop-shadow(0 0 16px rgba(199, 162, 245, 0.58));
     }}
 
     .od-canopy {{
@@ -299,99 +337,154 @@ def render_tree_hero(active_realm: str | None = None) -> None:
 
     .od-node {{
         position: absolute;
-        width: min(11.6rem, 24vw);
-        min-height: 4.9rem;
+        display: grid;
+        grid-template-columns: 2.65rem minmax(0, 1fr);
+        align-items: center;
+        gap: 0.72rem;
+        width: min(13.2rem, 25vw);
+        min-height: 4.75rem;
         transform: translate(-50%, -50%);
-        border: 1px solid rgba(244, 232, 220, 0.24);
+        border: 1px solid rgba(251, 241, 232, 0.20);
         border-radius: 8px;
-        padding: 0.68rem 0.75rem;
-        background: rgba(38, 24, 43, 0.62);
-        color: #f4e8dc;
-        box-shadow: 0 12px 28px rgba(17, 10, 20, 0.26);
-        backdrop-filter: blur(10px);
+        padding: 0.68rem 0.78rem;
+        background: rgba(5, 6, 11, 0.64);
+        color: #fbf1e8;
+        box-shadow: 0 18px 36px rgba(0, 0, 0, 0.34);
+        backdrop-filter: blur(14px);
         animation: odNodeFloat 6.2s ease-in-out infinite;
         cursor: grab;
         touch-action: none;
         user-select: none;
     }}
 
+    .od-node::after {{
+        content: "";
+        position: absolute;
+        right: -0.38rem;
+        top: 50%;
+        width: 0.62rem;
+        height: 0.62rem;
+        border-radius: 50%;
+        border: 1px solid rgba(214, 181, 123, 0.74);
+        background: rgba(5, 6, 11, 0.86);
+        transform: translateY(-50%);
+    }}
+
     .od-node.is-active {{
-        border-color: rgba(244, 232, 220, 0.58);
-        background: rgba(61, 38, 66, 0.76);
+        border-color: rgba(199, 162, 245, 0.86);
+        background:
+            radial-gradient(circle at 18% 18%, rgba(199, 162, 245, 0.22), transparent 6rem),
+            rgba(13, 10, 22, 0.78);
+        box-shadow: 0 0 0 1px rgba(199, 162, 245, 0.26), 0 0 28px rgba(141, 99, 217, 0.55), 0 18px 42px rgba(0, 0, 0, 0.40);
     }}
 
     .od-node.is-dragging {{
         z-index: 3;
         cursor: grabbing;
-        transform: translate(-50%, -50%) scale(1.02);
+        transform: translate(-50%, -50%) scale(1.025);
     }}
 
     .od-branch.is-dragging {{
-        stroke-width: 2.45;
+        stroke-width: 2.55;
     }}
 
+    .od-node-icon {{
+        position: relative;
+        width: 2.5rem;
+        height: 2.5rem;
+        border: 1px solid rgba(199, 162, 245, 0.42);
+        border-radius: 999px;
+        background:
+            radial-gradient(circle at 50% 42%, rgba(251, 241, 232, 0.16), transparent 48%),
+            rgba(251, 241, 232, 0.035);
+        box-shadow: inset 0 0 22px rgba(141, 99, 217, 0.18);
+    }}
+
+    .od-node-icon::before,
+    .od-node-icon::after {{
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 1.05rem;
+        height: 1px;
+        background: rgba(251, 241, 232, 0.66);
+        transform-origin: left center;
+    }}
+
+    .od-node-icon::before {{
+        transform: translate(-0.08rem, -50%) rotate(55deg);
+    }}
+
+    .od-node-icon::after {{
+        transform: translate(-0.08rem, -50%) rotate(125deg);
+    }}
+
+    .od-node-copy,
     .od-node-realm,
     .od-node strong,
     .od-node small {{
         display: block;
+        min-width: 0;
         letter-spacing: 0;
     }}
 
     .od-node-realm {{
-        color: #d8b7d8;
-        font-size: 0.68rem;
+        color: #c7a2f5;
+        font-size: 0.66rem;
         font-weight: 760;
         text-transform: uppercase;
     }}
 
     .od-node strong {{
         margin-top: 0.18rem;
-        color: #fff4ea;
+        color: #fff7ef;
         font-size: 0.94rem;
         font-weight: 780;
+        line-height: 1.15;
     }}
 
     .od-node small {{
         margin-top: 0.18rem;
-        color: rgba(248, 239, 229, 0.68);
-        font-size: 0.74rem;
+        color: rgba(251, 241, 232, 0.66);
+        font-size: 0.72rem;
     }}
 
     .od-tree-copy {{
         position: absolute;
-        left: 1.5rem;
-        bottom: 1.35rem;
-        max-width: 21rem;
-        padding: 0.9rem 1rem;
-        border-left: 1px solid rgba(232, 191, 184, 0.44);
-        background: linear-gradient(90deg, rgba(32, 21, 34, 0.64), transparent);
+        left: 1.7rem;
+        top: 4rem;
+        max-width: 21.5rem;
+        padding: 0;
+        background: transparent;
+        text-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
     }}
 
     .od-tree-eyebrow {{
-        color: #a9b28e;
-        font-size: 0.78rem;
+        color: rgba(251, 241, 232, 0.54);
+        font-size: 0.76rem;
         font-weight: 760;
         text-transform: uppercase;
     }}
 
     .od-tree-heading {{
-        margin-top: 0.3rem;
-        color: #fff4ea;
-        font-size: 2rem;
-        line-height: 1;
+        margin-top: 0.58rem;
+        color: #fff7ef;
+        font-size: 2.2rem;
+        line-height: 1.06;
         font-weight: 820;
     }}
 
     .od-tree-body {{
-        margin-top: 0.55rem;
-        color: rgba(248, 239, 229, 0.74);
-        font-size: 0.92rem;
+        margin-top: 0.7rem;
+        color: rgba(251, 241, 232, 0.72);
+        font-size: 0.94rem;
         line-height: 1.42;
     }}
 
     @keyframes odTreeBreathe {{
         0%, 100% {{ transform: translateX(0); }}
-        50% {{ transform: translateX(0.35px); }}
+        50% {{ transform: translateX(0.45px); }}
     }}
 
     @keyframes odBranchSway {{
@@ -406,13 +499,24 @@ def render_tree_hero(active_realm: str | None = None) -> None:
 
     @media (max-width: 760px) {{
         .od-world {{
-            min-height: 640px;
+            min-height: 660px;
+        }}
+
+        .od-world::after {{
+            opacity: 0.18;
         }}
 
         .od-node {{
-            width: min(10.8rem, 40vw);
-            min-height: 4.5rem;
+            width: min(11.2rem, 42vw);
+            min-height: 4.25rem;
+            grid-template-columns: 2rem minmax(0, 1fr);
+            gap: 0.52rem;
             padding: 0.58rem;
+        }}
+
+        .od-node-icon {{
+            width: 1.9rem;
+            height: 1.9rem;
         }}
 
         .od-node small {{
@@ -422,7 +526,7 @@ def render_tree_hero(active_realm: str | None = None) -> None:
         .od-tree-copy {{
             left: 1rem;
             right: 1rem;
-            bottom: 1rem;
+            top: 1.1rem;
             max-width: none;
         }}
 
@@ -432,7 +536,7 @@ def render_tree_hero(active_realm: str | None = None) -> None:
     }}
     </style>
     """
-    components.html(tree_html, height=520, scrolling=False)
+    components.html(tree_html, height=590, scrolling=False)
 
 
 def inject_yggdrasil_css() -> None:

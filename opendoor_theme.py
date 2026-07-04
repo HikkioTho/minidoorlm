@@ -6,25 +6,29 @@ def inject_global_theme() -> None:
         """
         <style>
         :root {
-            --od-ink: #f8efe8;
-            --od-ink-soft: rgba(248, 239, 232, 0.72);
-            --od-plum-950: #160f19;
-            --od-plum-900: #221626;
-            --od-plum-800: #34243a;
-            --od-mauve: #7f627b;
-            --od-lavender: #d8b7d8;
-            --od-rose: #e8bfb8;
-            --od-parchment: #f4e8dc;
-            --od-moss: #a9b28e;
-            --od-line: rgba(232, 191, 184, 0.32);
-            --od-panel: rgba(244, 232, 220, 0.07);
-            --od-panel-strong: rgba(244, 232, 220, 0.11);
+            --od-ink: #fbf1e8;
+            --od-ink-soft: rgba(251, 241, 232, 0.72);
+            --od-ink-muted: rgba(251, 241, 232, 0.52);
+            --od-space: #05060b;
+            --od-night: #0b0d18;
+            --od-violet: #8d63d9;
+            --od-lavender: #c7a2f5;
+            --od-rose: #e4b2c4;
+            --od-amber: #d6b57b;
+            --od-moss: #9eb487;
+            --od-cyan: #7fb9c7;
+            --od-line: rgba(222, 184, 214, 0.24);
+            --od-line-strong: rgba(199, 162, 245, 0.48);
+            --od-panel: rgba(11, 13, 24, 0.66);
+            --od-panel-strong: rgba(17, 18, 31, 0.84);
         }
 
         .stApp {
             background:
-                linear-gradient(145deg, rgba(22, 15, 25, 0.99), rgba(52, 36, 58, 0.97) 58%, rgba(73, 54, 68, 0.96)),
-                repeating-linear-gradient(120deg, rgba(244, 232, 220, 0.035) 0 1px, transparent 1px 24px);
+                radial-gradient(circle at 49% 22%, rgba(141, 99, 217, 0.30), transparent 19rem),
+                radial-gradient(circle at 74% 38%, rgba(127, 185, 199, 0.15), transparent 18rem),
+                radial-gradient(circle at 24% 70%, rgba(228, 178, 196, 0.16), transparent 18rem),
+                linear-gradient(145deg, #030409 0%, #090a13 42%, #151021 73%, #07080f 100%);
             color: var(--od-ink);
         }
 
@@ -33,14 +37,19 @@ def inject_global_theme() -> None:
             position: fixed;
             inset: 0;
             pointer-events: none;
-            background:
-                linear-gradient(28deg, rgba(216, 183, 216, 0.10), transparent 36%, rgba(169, 178, 142, 0.07)),
-                repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.016) 0 1px, transparent 1px 5px);
+            background-image:
+                radial-gradient(circle, rgba(251, 241, 232, 0.48) 0 1px, transparent 1.4px),
+                radial-gradient(circle, rgba(199, 162, 245, 0.35) 0 1px, transparent 1.6px),
+                linear-gradient(115deg, rgba(214, 181, 123, 0.08), transparent 34%, rgba(158, 180, 135, 0.07));
+            background-size: 86px 86px, 141px 141px, 100% 100%;
+            background-position: 8px 12px, 44px 18px, center;
+            opacity: 0.44;
         }
 
         .block-container {
-            max-width: 1120px;
-            padding-top: 1.4rem;
+            max-width: 1240px;
+            padding-top: 1.2rem;
+            padding-bottom: 2rem;
         }
 
         h1, h2, h3, p, li, label, span {
@@ -48,14 +57,18 @@ def inject_global_theme() -> None:
         }
 
         h1, h2, h3 {
-            color: var(--od-parchment);
+            color: var(--od-ink);
         }
 
         section[data-testid="stSidebar"] {
             background:
-                linear-gradient(180deg, rgba(22, 15, 25, 0.98), rgba(38, 25, 42, 0.96)),
-                repeating-linear-gradient(90deg, rgba(244, 232, 220, 0.035) 0 1px, transparent 1px 18px);
+                linear-gradient(180deg, rgba(5, 6, 11, 0.94), rgba(11, 13, 24, 0.92)),
+                radial-gradient(circle at 55% 5%, rgba(141, 99, 217, 0.15), transparent 14rem);
             border-right: 1px solid var(--od-line);
+        }
+
+        section[data-testid="stSidebar"] > div {
+            padding-top: 1rem;
         }
 
         section[data-testid="stSidebar"] h1,
@@ -68,63 +81,113 @@ def inject_global_theme() -> None:
         }
 
         .od-sidebar-brand {
-            border-bottom: 1px solid var(--od-line);
-            padding-bottom: 0.8rem;
+            border: 1px solid var(--od-line);
+            border-radius: 8px;
+            padding: 0.9rem 0.95rem;
             margin-bottom: 0.9rem;
+            background: linear-gradient(145deg, rgba(251, 241, 232, 0.06), rgba(141, 99, 217, 0.08));
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24);
         }
 
         .od-sidebar-brand .od-small {
-            color: var(--od-lavender);
-            font-size: 0.76rem;
+            color: var(--od-ink-muted);
+            font-size: 0.75rem;
             text-transform: uppercase;
         }
 
         .od-sidebar-title {
-            color: var(--od-parchment);
-            font-size: 1.35rem;
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+            color: var(--od-ink);
+            font-size: 1.42rem;
             font-weight: 800;
-            margin-top: 0.1rem;
+            margin-top: 0.12rem;
+        }
+
+        .od-sidebar-title::before {
+            content: "";
+            width: 0.72rem;
+            height: 0.72rem;
+            border: 1px solid rgba(251, 241, 232, 0.66);
+            transform: rotate(45deg);
+            background: radial-gradient(circle, rgba(251, 241, 232, 0.62), rgba(141, 99, 217, 0.18));
+            box-shadow: 0 0 18px rgba(199, 162, 245, 0.42);
         }
 
         .od-side-panel {
             border: 1px solid var(--od-line);
             border-radius: 8px;
-            background: var(--od-panel);
-            padding: 0.75rem 0.8rem;
-            margin: 0.7rem 0;
+            background: linear-gradient(150deg, rgba(251, 241, 232, 0.055), rgba(127, 185, 199, 0.035)), var(--od-panel);
+            padding: 0.78rem 0.82rem;
+            margin: 0.72rem 0;
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.20);
         }
 
         .od-side-label {
-            color: rgba(244, 232, 220, 0.58);
-            font-size: 0.74rem;
+            color: var(--od-ink-muted);
+            font-size: 0.72rem;
+            font-weight: 720;
             text-transform: uppercase;
         }
 
         .od-side-value {
-            color: var(--od-parchment);
+            color: var(--od-ink);
             font-weight: 760;
-            margin-top: 0.16rem;
+            margin-top: 0.18rem;
         }
 
         .od-side-note {
             color: var(--od-ink-soft);
             font-size: 0.82rem;
-            margin-top: 0.18rem;
+            margin-top: 0.22rem;
+            line-height: 1.38;
+        }
+
+        .od-side-stats {
+            display: grid;
+            gap: 0.45rem;
+        }
+
+        .od-stat-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.7rem;
+            color: var(--od-ink-soft);
+            font-size: 0.84rem;
+        }
+
+        .od-stat-row strong {
+            color: var(--od-ink);
+            font-weight: 760;
+        }
+
+        .od-side-chip {
+            border: 1px solid rgba(158, 180, 135, 0.34);
+            border-radius: 8px;
+            background: rgba(158, 180, 135, 0.08);
+            color: var(--od-ink);
+            padding: 0.55rem 0.65rem;
+            margin: 0.55rem 0;
+            font-size: 0.86rem;
         }
 
         .od-selected-door {
-            border: 1px solid var(--od-line);
+            border: 1px solid var(--od-line-strong);
             border-radius: 8px;
-            padding: 1rem;
+            padding: 1.05rem;
             margin: 0.8rem 0 1rem;
             background:
-                linear-gradient(135deg, rgba(244, 232, 220, 0.105), rgba(216, 183, 216, 0.07)),
-                rgba(22, 15, 25, 0.38);
+                radial-gradient(circle at 93% 18%, rgba(214, 181, 123, 0.16), transparent 11rem),
+                linear-gradient(135deg, rgba(141, 99, 217, 0.16), rgba(127, 185, 199, 0.06)),
+                rgba(5, 6, 11, 0.72);
+            box-shadow: 0 22px 54px rgba(0, 0, 0, 0.30);
         }
 
         .od-selected-door h3 {
             margin: 0.2rem 0 0.4rem;
-            font-size: 1.22rem;
+            font-size: 1.34rem;
         }
 
         .od-selected-door p {
@@ -133,24 +196,26 @@ def inject_global_theme() -> None:
         }
 
         .od-kicker {
-            color: var(--od-moss);
-            font-size: 0.78rem;
+            color: var(--od-lavender);
+            font-size: 0.76rem;
+            font-weight: 760;
             text-transform: uppercase;
         }
 
         .od-hero {
             border: 1px solid var(--od-line);
             border-radius: 8px;
-            padding: 1.15rem 1.25rem;
+            padding: 1rem 1.08rem;
             margin: 0.75rem 0 1rem 0;
             background:
-                linear-gradient(135deg, rgba(244, 232, 220, 0.11), rgba(216, 183, 216, 0.07)),
-                rgba(22, 15, 25, 0.44);
-            box-shadow: 0 18px 42px rgba(17, 10, 20, 0.24);
+                linear-gradient(135deg, rgba(251, 241, 232, 0.055), rgba(141, 99, 217, 0.08)),
+                rgba(5, 6, 11, 0.64);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24);
         }
 
         .od-hero h3 {
             margin-top: 0;
+            margin-bottom: 0.35rem;
         }
 
         .od-muted {
@@ -161,27 +226,33 @@ def inject_global_theme() -> None:
         div[data-testid="stVerticalBlockBorderWrapper"] {
             border-color: var(--od-line);
             border-radius: 8px;
-            background: var(--od-panel);
+            background: rgba(5, 6, 11, 0.46);
         }
 
         div[data-testid="stAlert"] {
             border-radius: 8px;
             border-color: var(--od-line);
-            background-color: var(--od-panel);
+            background-color: rgba(5, 6, 11, 0.58);
         }
 
         .stButton > button {
+            min-height: 2.45rem;
             border-radius: 8px;
-            border: 1px solid rgba(216, 183, 216, 0.44);
-            background: rgba(244, 232, 220, 0.08);
-            color: var(--od-parchment);
+            border: 1px solid rgba(199, 162, 245, 0.42);
+            background: linear-gradient(135deg, rgba(251, 241, 232, 0.075), rgba(141, 99, 217, 0.12));
+            color: var(--od-ink);
             box-shadow: none;
         }
 
         .stButton > button:hover {
-            border-color: rgba(244, 232, 220, 0.62);
-            background: rgba(232, 191, 184, 0.14);
-            color: #fff7ef;
+            border-color: rgba(251, 241, 232, 0.64);
+            background: linear-gradient(135deg, rgba(251, 241, 232, 0.11), rgba(141, 99, 217, 0.20));
+            color: #fffaf2;
+        }
+
+        .stButton > button[kind="primary"] {
+            border-color: rgba(199, 162, 245, 0.70);
+            background: linear-gradient(135deg, rgba(141, 99, 217, 0.86), rgba(122, 89, 176, 0.80));
         }
 
         textarea, input {
@@ -191,7 +262,8 @@ def inject_global_theme() -> None:
         div[data-baseweb="input"],
         div[data-baseweb="textarea"],
         div[data-baseweb="select"] {
-            border-color: rgba(232, 191, 184, 0.28) !important;
+            border-color: rgba(199, 162, 245, 0.30) !important;
+            background-color: rgba(5, 6, 11, 0.56) !important;
         }
 
         @media (max-width: 768px) {

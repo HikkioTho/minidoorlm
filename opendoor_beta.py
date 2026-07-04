@@ -48,7 +48,7 @@ from upload_manager import save_uploaded_file
 
 st.set_page_config(
     page_title="OpenDoor Beta",
-    page_icon="🚪",
+    page_icon="OD",
     layout="wide",
 )
 
@@ -490,6 +490,37 @@ def show_sidebar():
         unsafe_allow_html=True,
     )
 
+    question_count = sum(
+        1
+        for item in st.session_state.get("chat_history", [])
+        if item.get("role") == "user"
+    )
+    session_count = len(st.session_state.get("session_snapshots", [])) + 1
+    raw_streak = 0
+    if profile:
+        raw_streak = (
+            getattr(profile, "streak_days", 0)
+            or getattr(profile, "current_streak", 0)
+            or getattr(profile, "streak", 0)
+            or 0
+        )
+    try:
+        streak_days = int(raw_streak)
+    except (TypeError, ValueError):
+        streak_days = 0
+
+    st.sidebar.markdown(
+        f"""
+        <div class="od-side-panel od-side-stats">
+            <div class="od-side-label">Today</div>
+            <div class="od-stat-row"><span>Sessions</span><strong>{session_count}</strong></div>
+            <div class="od-stat-row"><span>Questions</span><strong>{question_count}</strong></div>
+            <div class="od-stat-row"><span>Streak</span><strong>{streak_days} days</strong></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
     log_session_start_once()
 
     page_options = [
@@ -503,7 +534,7 @@ def show_sidebar():
 
     if current_user_is_admin():
         page_options.append("Fix Logs")
-        st.sidebar.success("Admin mode")
+        st.sidebar.markdown('<div class="od-side-chip">Admin mode</div>', unsafe_allow_html=True)
 
     current_page = st.session_state.get("active_page", "Home")
 
@@ -538,7 +569,7 @@ def show_sidebar():
             for item in updates
             if item.unlocked and not getattr(item, "metadata_already_unlocked", False)
         ]
-        st.sidebar.success("New lightweight session started.")
+        st.sidebar.markdown('<div class="od-side-chip">New session started.</div>', unsafe_allow_html=True)
         st.sidebar.caption(f"Saved snapshot: {snapshot.active_topic or 'general session'}")
         st.rerun()
 
@@ -642,7 +673,7 @@ def show_home_action_center():
         <div class="od-hero">
             <h3>Start here</h3>
             <p class="od-muted">
-            Ask a quick question, build a lesson, or paste homework. OpenDoor will route it.
+            Ask a quick question, build a lesson, or paste homework.
             </p>
         </div>
         """,
