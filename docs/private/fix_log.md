@@ -164,3 +164,12 @@ Verification:
 - Added API input hardening for user email, text fields, conversation history, feedback metadata, homework review, quick answers, and lesson requests.
 - Added frontend support for sending `VITE_OPENDOOR_API_KEY` when stricter API auth is enabled.
 - Kept security beta-friendly by leaving API-key enforcement off unless `OPENDOOR_REQUIRE_API_KEY=true` and `OPENDOOR_API_KEY` are configured.
+
+## 2026-07-05 - Stabilize friends beta shell
+- Status: applied after React build, backend compile, app-security smoke test, and diff check.
+- Added a sidebar Python API status indicator with connected, offline, security-required, and error states.
+- Added a quiet friends-beta banner and clearer offline guidance for starting `uvicorn backend_api:app --reload --port 8000`.
+- Cleaned frontend API errors so normal users see what failed, what to try next, and no raw stack traces or local file paths.
+- Improved Start Here with visible loading state, duplicate-submit prevention, Enter/Ctrl+Enter submit, persistent input, and suggested next actions.
+- Clarified local relaxed security vs API-key-required mode without adding Three.js, GSAP, a new database, or a rewrite.
+- Added local scratch patterns to `.gitignore` instead of committing `apply_opendoor_full_private_push.py`.

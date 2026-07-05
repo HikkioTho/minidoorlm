@@ -21,6 +21,31 @@ The public beta includes:
 - Guarded public beta mode
 - Separate local-only clean lab mode
 
+
+
+## Local React + Python run
+
+Backend:
+
+```bash
+pip install -r requirements.txt
+uvicorn backend_api:app --reload --port 8000
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open:
+
+```text
+http://127.0.0.1:5173
+```
+
 ## Core idea
 
 Most AI tutors answer questions.
@@ -48,6 +73,7 @@ To run clean lab locally:
 ```powershell
 $env:OPENDOOR_ALLOW_CLEAN_LAB="local"
 streamlit run opendoor_clean.py --server.port 8503
+```
 
 ## Friends beta deploy
 

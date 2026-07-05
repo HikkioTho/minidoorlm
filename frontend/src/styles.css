@@ -113,6 +113,8 @@ select,
 }
 
 .status-card,
+.api-status-card,
+.beta-banner,
 .selected-door-panel,
 .start-panel,
 .quiet-card,
@@ -126,8 +128,47 @@ select,
   backdrop-filter: blur(18px);
 }
 
-.status-card {
+.status-card,
+.api-status-card {
   padding: 15px;
+}
+
+.api-status-card {
+  margin: 18px 0;
+}
+
+.api-status-card strong,
+.api-status-card span,
+.api-status-card em {
+  display: block;
+}
+
+.api-status-card strong {
+  margin: 7px 0 3px;
+}
+
+.api-status-card span {
+  color: rgba(247, 239, 231, 0.68);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.api-status-card em {
+  margin-top: 8px;
+  color: rgba(255, 218, 159, 0.82);
+  font-size: 0.76rem;
+  font-style: normal;
+}
+
+.api-status-card.connected {
+  border-color: rgba(117, 214, 109, 0.26);
+}
+
+.api-status-card.offline,
+.api-status-card.error,
+.api-status-card.security-required {
+  border-color: rgba(255, 179, 179, 0.34);
+  background: rgba(80, 25, 35, 0.28);
 }
 
 .status-card strong,
@@ -234,9 +275,33 @@ select,
   min-height: 100%;
 }
 
-.page-intro {
+.page-intro,
+.beta-banner {
   width: min(1280px, 100%);
-  margin: 0 auto 26px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.page-intro {
+  margin-bottom: 26px;
+}
+
+.beta-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+}
+
+.beta-banner strong {
+  color: #fff7ef;
+}
+
+.beta-banner span {
+  color: rgba(247, 239, 231, 0.70);
+  font-size: 0.9rem;
 }
 
 h1,
@@ -285,11 +350,12 @@ h2 {
 .yggdrasil-hero::before {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: -10%;
   background-image: radial-gradient(circle, rgba(255,255,255,0.62) 1px, transparent 1.5px);
   background-size: 44px 44px;
   opacity: 0.14;
   pointer-events: none;
+  animation: starDrift 42s linear infinite;
 }
 
 .yggdrasil-hero::after {
@@ -548,6 +614,12 @@ textarea {
   resize: vertical;
 }
 
+.loading-line {
+  margin-top: 12px;
+  color: rgba(255, 218, 159, 0.88);
+  font-size: 0.88rem;
+}
+
 .mode-row,
 .action-row,
 .chips,
@@ -615,11 +687,17 @@ pre {
   color: #ffb3b3;
 }
 
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+  transform: none;
+}
+
 .scroll-preview-grid {
   width: min(1320px, 100%);
   margin: 28px auto 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 16px;
 }
 
@@ -659,6 +737,16 @@ pre {
 .rules-list {
   display: grid;
   gap: 10px;
+}
+
+@keyframes starDrift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(44px, 44px, 0);
+  }
 }
 
 @keyframes slowSpin {

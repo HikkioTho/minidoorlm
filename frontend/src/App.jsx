@@ -14,9 +14,12 @@ import {
   Trophy,
 } from "lucide-react";
 import {
+  API_OFFLINE_MESSAGE,
   askQuickAnswer,
   buildLesson,
+  getApiHealth,
   getHomeState,
+  hasConfiguredApiKey,
   reviewHomework,
   sendFeedback,
 } from "./api.js";
@@ -118,6 +121,78 @@ const pageVariants = {
 
 const sectionViewport = { once: true, amount: 0.2 };
 
+const defaultApiStatus = {
+  state: "checking",
+  label: "Checking",
+  message: "Checking Python API status...",
+  devNote: "",
+};
+
+function statusFromHealth(payload) {
+  const security = payload?.security || {};
+  const apiKeyRequired = Boolean(security.api_key_required);
+
+  if (apiKeyRequired && !hasConfiguredApiKey()) {
+    return {
+      state: "security-required",
+      label: "Security required",
+      message: "API key required. Set VITE_OPENDOOR_API_KEY to match OPENDOOR_API_KEY.",
+      devNote: "",
+    };
+  }
+
+  return {
+    state: "connected",
+    label: "Connected",
+    message: apiKeyRequired
+      ? "Python API connected with API-key protection."
+      : "Python API connected.",
+    devNote: apiKeyRequired ? "" : "Local dev security relaxed",
+  };
+}
+
+function statusFromError(error) {
+  if (error?.status === 401 || error?.status === 403) {
+    return {
+      state: "security-required",
+      label: "Security required",
+      message: error.userMessage || "API key required.",
+      devNote: "",
+    };
+  }
+
+  if (error?.status === "offline") {
+    return {
+      state: "offline",
+      label: "Offline",
+      message: API_OFFLINE_MESSAGE,
+      devNote: "",
+    };
+  }
+
+  return {
+    state: "error",
+    label: "Error",
+    message: error?.userMessage || "Python API status could not be checked.",
+    devNote: "",
+  };
+}
+
+function resultFromError(error, actionLabel) {
+  const title = error?.title || `${actionLabel} failed`;
+  const answer =
+    error?.userMessage ||
+    "OpenDoor could not complete that request. The normal beta view hides internal error details.";
+
+  return {
+    status: "api_error",
+    title,
+    failed_action: actionLabel,
+    answer,
+    next_actions: [error?.tryNext || "Check the Python API, then try again."],
+  };
+}
+
 function PageFrame({ pageId, children }) {
   return (
     <motion.div
@@ -142,6 +217,7 @@ function Sidebar({
   setUserEmail,
   profileStatus,
   startNewSession,
+  apiStatus,
 }) {
   return (
     <aside className="sidebar">
@@ -163,6 +239,13 @@ function Sidebar({
           onChange={(event) => setUserEmail(event.target.value)}
         />
       </label>
+
+      <div className={`api-status-card ${apiStatus.state}`}>
+        <span className="tiny-label">Python API</span>
+        <strong>{apiStatus.label}</strong>
+        <span>{apiStatus.message}</span>
+        {apiStatus.devNote && <em>{apiStatus.devNote}</em>}
+      </div>
 
       <div className="status-card is-current">
         <span className="tiny-label">Current realm</span>
@@ -202,6 +285,22 @@ function Sidebar({
 
       <p className="side-note">Admin and debug doors stay gated in Python.</p>
     </aside>
+  );
+}
+
+function FriendBetaBanner() {
+  return (
+    <motion.aside
+      className="beta-banner"
+      initial="hidden"
+      transition={{ duration: 0.3, ease: "easeOut" }}
+      variants={fadeUp}
+      viewport={sectionViewport}
+      whileInView="visible"
+    >
+      <strong>Friends beta</strong>
+      <span>This is an early learning prototype. Please try to break it and report confusing flows.</span>
+    </motion.aside>
   );
 }
 
@@ -381,13 +480,15 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
   const [loading, setLoading] = useState(false);
 
   function handleMessageKeyDown(event) {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && (!event.shiftKey || event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       runOpenDoor();
     }
   }
 
   async function runOpenDoor() {
+    if (loading) return;
+
     const cleanMessage = message.trim();
 
     if (!cleanMessage) {
@@ -411,12 +512,13 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
         setResult(await askQuickAnswer(cleanMessage, userEmail));
       }
     } catch (error) {
-      setResult({
-        status: "api_error",
-        title: "API connection issue",
-        answer: "The React shell is running, but the Python API is not reachable yet.",
-        error: error.message,
-      });
+      const actionLabel =
+        selectedMode === "lesson"
+          ? "Build Lesson"
+          : selectedMode === "homework"
+            ? "Review Homework"
+            : "Quick Answer";
+      setResult(resultFromError(error, actionLabel));
     } finally {
       setLoading(false);
     }
@@ -438,15 +540,19 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
       </div>
 
       <textarea
+        aria-busy={loading}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
         onKeyDown={handleMessageKeyDown}
         placeholder="Example: what is 2+2, build a beginner lesson on circuits, or review my homework answer"
       />
 
+      {loading && <div className="loading-line">Running OpenDoor. Keep this tab open.</div>}
+
       <div className="mode-row">
         <button
           className={selectedMode === "quick" ? "active" : ""}
+          disabled={loading}
           onClick={() => setSelectedMode("quick")}
           type="button"
         >
@@ -454,6 +560,7 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
         </button>
         <button
           className={selectedMode === "lesson" ? "active" : ""}
+          disabled={loading}
           onClick={() => setSelectedMode("lesson")}
           type="button"
         >
@@ -461,6 +568,7 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
         </button>
         <button
           className={selectedMode === "homework" ? "active" : ""}
+          disabled={loading}
           onClick={() => setSelectedMode("homework")}
           type="button"
         >
@@ -484,11 +592,11 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
       )}
 
       <div className="action-row">
-        <button className="primary-button" onClick={runOpenDoor} type="button">
+        <button className="primary-button" disabled={loading} onClick={runOpenDoor} type="button">
           {loading ? "Running..." : "Run OpenDoor"}
           <Sparkles size={16} />
         </button>
-        <button className="secondary-button" onClick={() => setMessage("")} type="button">
+        <button className="secondary-button" disabled={loading} onClick={() => setMessage("")} type="button">
           Clear
         </button>
       </div>
@@ -506,9 +614,14 @@ function ScrollSectionPreviews() {
       icon: BookOpen,
     },
     {
-      title: "Recent sessions",
-      text: "Review the last questions, lesson drafts, and saved context.",
-      icon: Route,
+      title: "Weak Spots",
+      text: "Repair gaps, forgotten ideas, and prerequisite issues.",
+      icon: ShieldCheck,
+    },
+    {
+      title: "Source Library",
+      text: "Keep trusted sources close to lessons and quick answers.",
+      icon: Library,
     },
     {
       title: "Achievements",
@@ -516,9 +629,9 @@ function ScrollSectionPreviews() {
       icon: Trophy,
     },
     {
-      title: "Source library",
-      text: "Keep trusted sources close to lessons and quick answers.",
-      icon: Library,
+      title: "Build Rules",
+      text: "Keep the project honest: problem first, no fake confidence, tests before trust.",
+      icon: Map,
     },
   ];
 
@@ -590,7 +703,7 @@ function ResultPanel({ result }) {
       )}
 
       {result.source_note && <p className="source-note">{result.source_note}</p>}
-      {result.error && <p className="error-note">{result.error}</p>}
+      {result.failed_action && <p className="error-note">What failed: {result.failed_action}</p>}
     </section>
   );
 }
@@ -606,6 +719,7 @@ function HomePage({
   return (
     <>
       <PageIntro />
+      <FriendBetaBanner />
       <YggdrasilHero selectedRealmId={selectedRealmId} selectRealm={selectRealm} />
       <SelectedDoorPanel selectedRealm={selectedRealm} selectRealm={selectRealm} />
       <StartHere
@@ -634,9 +748,26 @@ export default function App() {
   const [selectedMode, setSelectedMode] = useState("quick");
   const [userEmail, setUserEmail] = useState("local_beta_user@example.local");
   const [homeState, setHomeState] = useState(null);
+  const [apiStatus, setApiStatus] = useState(defaultApiStatus);
 
   const selectedRealm =
     realms.find((realm) => realm.id === selectedRealmId) || realms[1];
+
+  useEffect(() => {
+    let isMounted = true;
+
+    getApiHealth()
+      .then((payload) => {
+        if (isMounted) setApiStatus(statusFromHealth(payload));
+      })
+      .catch((error) => {
+        if (isMounted) setApiStatus(statusFromError(error));
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     getHomeState(userEmail)
@@ -678,6 +809,7 @@ export default function App() {
         setUserEmail={setUserEmail}
         profileStatus={homeState?.profile_status}
         startNewSession={startNewSession}
+        apiStatus={apiStatus}
       />
 
       <section className="content-shell">
