@@ -1,7 +1,17 @@
 const API_BASE = import.meta.env.VITE_OPENDOOR_API || "http://127.0.0.1:8000";
+const API_KEY = import.meta.env.VITE_OPENDOOR_API_KEY || "";
+
+function requestHeaders(extraHeaders = {}) {
+  return {
+    ...extraHeaders,
+    ...(API_KEY ? { "X-OpenDoor-API-Key": API_KEY } : {}),
+  };
+}
 
 async function getJson(path) {
-  const response = await fetch(`${API_BASE}${path}`);
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: requestHeaders(),
+  });
 
   if (!response.ok) {
     throw new Error(`API error ${response.status}`);
@@ -13,9 +23,9 @@ async function getJson(path) {
 async function postJson(path, payload) {
   const response = await fetch(`${API_BASE}${path}`, {
     method: "POST",
-    headers: {
+    headers: requestHeaders({
       "Content-Type": "application/json",
-    },
+    }),
     body: JSON.stringify(payload),
   });
 

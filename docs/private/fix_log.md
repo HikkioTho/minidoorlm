@@ -157,3 +157,10 @@ Verification:
 - Installed Framer Motion for the React/Vite frontend without adding Three.js, GSAP, image assets, or stock assets.
 - Added quiet page fade/slide transitions, hero entrance motion, realm node hover/tap motion, selected-door panel reveal, Start Here reveal, scroll reveal for lower preview cards, and active navigation continuity.
 - Preserved Python API calls, Start Here, selectedRealmId as the single source of truth, and the CSS/SVG Yggdrasil tree.
+
+## 2026-07-04 - Add app security functions
+- Status: applied after Python compile, security smoke test, and React build verification.
+- Added FastAPI security middleware for request-size limits, optional API-key enforcement, in-memory rate limiting, CORS origin configuration, and standard security headers.
+- Added API input hardening for user email, text fields, conversation history, feedback metadata, homework review, quick answers, and lesson requests.
+- Added frontend support for sending `VITE_OPENDOOR_API_KEY` when stricter API auth is enabled.
+- Kept security beta-friendly by leaving API-key enforcement off unless `OPENDOOR_REQUIRE_API_KEY=true` and `OPENDOOR_API_KEY` are configured.

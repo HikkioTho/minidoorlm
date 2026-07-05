@@ -179,3 +179,12 @@ Fix:
 - replace boxed diagram with CSS/SVG living tree
 - add roots, cosmic ring, branch nodes, selected-branch glow, and scroll preview cards
 - keep selectedRealmId as the single selected realm state
+
+## P1-004: API needs app security before wider beta.
+
+Severity: P1
+Status: applied
+
+Fix:
+- add request-size limits, optional API-key auth, CORS allowlist, rate limiting, security headers, and API input validation
+- keep stricter API-key enforcement opt-in for local beta
