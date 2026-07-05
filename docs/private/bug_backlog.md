@@ -169,3 +169,13 @@ Status: applied
 Fix:
 - use Enter-submit behavior for Start Here
 - keep button submit and clear controls
+
+## P2-010: Yggdrasil map feels boxed and tacky.
+
+Severity: P2
+Status: applied
+
+Fix:
+- replace boxed diagram with CSS/SVG living tree
+- add roots, cosmic ring, branch nodes, selected-branch glow, and scroll preview cards
+- keep selectedRealmId as the single selected realm state

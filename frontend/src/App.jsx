@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
   DoorOpen,
   Hammer,
   Home,
+  Library,
   Map,
   MessageCircle,
   Route,
@@ -24,63 +26,75 @@ const realms = [
     id: "quick",
     realm: "Alfheim",
     title: "Quick Answer",
-    description: "Light questions, small explanations, fast sparks.",
-    x: 24,
-    y: 34,
+    short: "Ready",
+    detail: "Ask a direct question and get a clean answer.",
+    page: "chat",
     icon: MessageCircle,
-    branch: "M 50 80 C 42 64, 34 48, 24 34",
   },
   {
     id: "study",
     realm: "Midgard",
     title: "Study Path",
-    description: "Build lessons, practice tasks, and next steps.",
-    x: 39,
-    y: 23,
+    short: "Core path",
+    detail: "Build lessons, practice tasks, and next steps.",
+    page: "study",
     icon: BookOpen,
-    branch: "M 50 79 C 46 60, 43 42, 39 23",
   },
   {
     id: "weak",
     realm: "Niflheim",
     title: "Weak Spots",
-    description: "Repair confusion, forgetting risk, and skipped prerequisites.",
-    x: 21,
-    y: 58,
+    short: "Needs profile",
+    detail: "Repair gaps, forgotten ideas, and prerequisite issues.",
+    page: "home",
     icon: ShieldCheck,
-    branch: "M 50 83 C 39 77, 29 68, 21 58",
   },
   {
     id: "achievements",
     realm: "Asgard",
     title: "Achievements",
-    description: "Unlocked doors, milestones, streaks, and builder progress.",
-    x: 62,
-    y: 23,
+    short: "Tracking",
+    detail: "Track earned progress, streaks, repaired concepts, and unlocked doors.",
+    page: "achievements",
     icon: Trophy,
-    branch: "M 50 79 C 54 60, 58 42, 62 23",
   },
   {
     id: "homework",
     realm: "Svartalfheim",
     title: "Homework Forge",
-    description: "Submit homework, explanations, or Feynman checks.",
-    x: 78,
-    y: 38,
+    short: "Ready",
+    detail: "Paste homework, code, notes, or explanations for review.",
+    page: "study",
     icon: Hammer,
-    branch: "M 50 80 C 58 63, 68 50, 78 38",
   },
   {
     id: "challenge",
     realm: "Jotunheim",
     title: "Challenge Path",
-    description: "Harder tasks and deeper questions when ready.",
-    x: 79,
-    y: 61,
+    short: "Staged",
+    detail: "Harder tasks and deeper questions when the learner is ready.",
+    page: "study",
     icon: Route,
-    branch: "M 50 83 C 62 78, 71 70, 79 61",
   },
 ];
+
+const realmPositions = {
+  quick: { left: "24%", top: "46%" },
+  study: { left: "50%", top: "29%" },
+  weak: { left: "25%", top: "64%" },
+  achievements: { left: "70%", top: "38%" },
+  homework: { left: "76%", top: "53%" },
+  challenge: { left: "69%", top: "68%" },
+};
+
+const branchPaths = {
+  quick: "M 600 590 C 520 510, 410 430, 285 350",
+  study: "M 600 590 C 610 455, 612 320, 600 220",
+  weak: "M 600 610 C 485 585, 390 530, 300 488",
+  achievements: "M 600 586 C 680 470, 760 365, 842 290",
+  homework: "M 600 600 C 710 535, 825 475, 910 405",
+  challenge: "M 600 620 C 720 625, 790 595, 828 516",
+};
 
 const navItems = [
   { id: "home", label: "Home", icon: Home },
@@ -91,9 +105,38 @@ const navItems = [
   { id: "rules", label: "Rules", icon: Map },
 ];
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 24 },
+  visible: { opacity: 1, y: 0 },
+};
+
+const pageVariants = {
+  hidden: { opacity: 0, y: 18 },
+  visible: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -14 },
+};
+
+const sectionViewport = { once: true, amount: 0.2 };
+
+function PageFrame({ pageId, children }) {
+  return (
+    <motion.div
+      animate="visible"
+      className="page-motion"
+      exit="exit"
+      initial="hidden"
+      key={pageId}
+      transition={{ duration: 0.28, ease: "easeOut" }}
+      variants={pageVariants}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 function Sidebar({
   currentPage,
-  setCurrentPage,
+  goToPage,
   currentRealm,
   userEmail,
   setUserEmail,
@@ -108,7 +151,7 @@ function Sidebar({
         </div>
         <div>
           <div className="brand-name">OpenDoor</div>
-          <div className="brand-sub">local beta</div>
+          <div className="brand-sub">Open the door. Find your house.</div>
         </div>
       </div>
 
@@ -121,12 +164,13 @@ function Sidebar({
         />
       </label>
 
-      <div className="status-card">
-        <span className="tiny-label">Current door</span>
+      <div className="status-card is-current">
+        <span className="tiny-label">Current realm</span>
         <strong>
           {currentRealm.realm} / {currentRealm.title}
         </strong>
-        <span>{currentRealm.description}</span>
+        <span>{currentRealm.detail}</span>
+        <em>Active</em>
       </div>
 
       <div className="status-card muted">
@@ -142,7 +186,7 @@ function Sidebar({
             <button
               className={`nav-item ${currentPage === item.id ? "active" : ""}`}
               key={item.id}
-              onClick={() => setCurrentPage(item.id)}
+              onClick={() => goToPage(item.id)}
               type="button"
             >
               <Icon size={17} />
@@ -161,116 +205,171 @@ function Sidebar({
   );
 }
 
-function YggdrasilMap({ selectedRealm, setSelectedRealm }) {
-  const [nodePositions, setNodePositions] = useState(
-    Object.fromEntries(realms.map((realm) => [realm.id, { x: realm.x, y: realm.y }])),
-  );
-  const [dragging, setDragging] = useState(null);
-
-  function updateNodePosition(event, realmId) {
-    const bounds = event.currentTarget.closest(".tree-stage").getBoundingClientRect();
-    const x = Math.min(88, Math.max(12, ((event.clientX - bounds.left) / bounds.width) * 100));
-    const y = Math.min(72, Math.max(14, ((event.clientY - bounds.top) / bounds.height) * 100));
-    setNodePositions((current) => ({
-      ...current,
-      [realmId]: { x, y },
-    }));
-  }
-
+function PageIntro() {
   return (
-    <section className="tree-stage" aria-label="Yggdrasil learning map">
-      <div className="grain" />
-      <svg className="tree-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <motion.section
+      animate="visible"
+      className="page-intro"
+      initial="hidden"
+      transition={{ duration: 0.35, ease: "easeOut" }}
+      variants={fadeUp}
+    >
+      <span className="eyebrow">OpenDoor</span>
+      <h1>Open the door. Find your house.</h1>
+      <p>A learner-modeling platform with an AI tutor sitting on top.</p>
+    </motion.section>
+  );
+}
+
+function YggdrasilHero({ selectedRealmId, selectRealm }) {
+  return (
+    <motion.section
+      animate="visible"
+      aria-label="Yggdrasil learning world"
+      className="yggdrasil-hero"
+      initial="hidden"
+      transition={{ duration: 0.42, ease: "easeOut" }}
+      variants={fadeUp}
+    >
+      <div className="space-layer" />
+      <div className="cosmic-ring" />
+      <div className="particle-orb" />
+
+      <svg className="world-tree-svg" viewBox="0 0 1200 760" aria-hidden="true">
         <defs>
-          <linearGradient id="trunk" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0%" stopColor="#f1d7c6" />
-            <stop offset="55%" stopColor="#a78393" />
-            <stop offset="100%" stopColor="#6f536f" />
+          <linearGradient id="livingTrunk" x1="0%" x2="100%" y1="0%" y2="100%">
+            <stop offset="0%" stopColor="#f5d8c4" />
+            <stop offset="45%" stopColor="#b083c4" />
+            <stop offset="100%" stopColor="#4b3175" />
           </linearGradient>
-          <linearGradient id="branch" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0%" stopColor="#dcc0dc" />
-            <stop offset="55%" stopColor="#efc5bd" />
-            <stop offset="100%" stopColor="#a7b08e" />
+          <linearGradient id="rootGlow" x1="0%" x2="100%" y1="0%" y2="0%">
+            <stop offset="0%" stopColor="#5b4b6f" />
+            <stop offset="50%" stopColor="#dfc3c0" />
+            <stop offset="100%" stopColor="#7d58ff" />
           </linearGradient>
         </defs>
-        <path className="root-line" d="M 50 93 C 38 94, 27 96, 14 98" />
-        <path className="root-line" d="M 50 93 C 62 94, 74 96, 90 98" />
-        <path className="trunk-shadow" d="M 49 95 C 47 82, 47 70, 49 58 C 51 45, 50 35, 48 24" />
-        <path className="trunk" d="M 51 95 C 50 82, 51 69, 52 58 C 53 45, 52 35, 50 24" />
-        {realms.map((realm) => {
-          const position = nodePositions[realm.id];
-          const branchPath = `M 50 80 C ${(50 + position.x) / 2} ${(78 + position.y) / 2}, ${
-            (50 + position.x * 1.32) / 2
-          } ${(58 + position.y) / 2}, ${position.x} ${position.y}`;
-          return (
-            <path
-              className={`branch ${selectedRealm.id === realm.id ? "active" : ""}`}
-              d={branchPath}
-              key={realm.id}
-            />
-          );
-        })}
+
+        <path className="root-path" d="M 600 655 C 480 682, 334 692, 160 722" />
+        <path className="root-path" d="M 600 655 C 720 690, 880 690, 1060 724" />
+        <path className="root-path" d="M 600 650 C 520 718, 400 738, 274 746" />
+        <path className="root-path" d="M 600 650 C 690 714, 810 738, 948 746" />
+        <path className={`root-path ${selectedRealmId ? "active" : ""}`} d="M 600 640 C 560 704, 604 732, 600 758" />
+
+        <path
+          className="tree-trunk"
+          d="M 610 660 C 590 575, 604 515, 620 456 C 642 374, 602 306, 590 218"
+        />
+        <path
+          className="tree-trunk"
+          d="M 572 664 C 610 560, 570 510, 548 442 C 522 358, 554 298, 590 218"
+        />
+        <path
+          className="tree-trunk-glow"
+          d="M 596 654 C 604 560, 596 472, 604 388 C 612 310, 596 256, 590 218"
+        />
+
+        <path className="branch-path" d="M 596 310 C 500 245, 392 220, 270 248" />
+        <path className="branch-path" d="M 590 262 C 702 190, 808 198, 936 245" />
+        <path className="branch-path" d="M 606 390 C 482 330, 352 330, 215 378" />
+        <path className="branch-path" d="M 610 402 C 742 340, 852 345, 1012 375" />
+        <path className="branch-path" d="M 600 492 C 494 455, 380 464, 260 526" />
+        <path className="branch-path" d="M 608 505 C 730 470, 844 488, 990 548" />
+
+        {realms.map((realm) => (
+          <path
+            className={`branch-path ${selectedRealmId === realm.id ? "active" : ""}`}
+            d={branchPaths[realm.id]}
+            key={realm.id}
+          />
+        ))}
       </svg>
 
-      <div className="tree-copy">
-        <span className="eyebrow">Yggdrasil map</span>
-        <h1>Choose the door, then type below.</h1>
-        <p>OpenDoor keeps the clear input as the main action while the world becomes the learner map.</p>
+      <div className="hero-copy">
+        <span className="eyebrow">YGGDRASIL</span>
+        <h1>
+          Choose the door,
+          <br />
+          then begin your journey.
+        </h1>
+        <p>The map is the learning world. The input underneath stays the main action.</p>
       </div>
 
       {realms.map((realm) => {
         const Icon = realm.icon;
-        const position = nodePositions[realm.id];
         return (
-          <button
-            className={`realm-node ${selectedRealm.id === realm.id ? "active" : ""}`}
+          <motion.button
+            className={`realm-node ${selectedRealmId === realm.id ? "active" : ""}`}
             key={realm.id}
-            onClick={() => setSelectedRealm(realm)}
-            onPointerDown={(event) => {
-              setDragging(realm.id);
-              event.currentTarget.setPointerCapture(event.pointerId);
-            }}
-            onPointerMove={(event) => {
-              if (dragging === realm.id) updateNodePosition(event, realm.id);
-            }}
-            onPointerUp={() => setDragging(null)}
-            style={{ left: `${position.x}%`, top: `${position.y}%` }}
+            onClick={() => selectRealm(realm.id, false)}
+            style={realmPositions[realm.id]}
+            transition={{ type: "spring", stiffness: 280, damping: 22 }}
             type="button"
+            whileHover={{ y: -6, scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
           >
             <span className="node-icon">
-              <Icon size={16} />
+              <Icon size={17} />
             </span>
             <span>
               <small>{realm.realm}</small>
               <strong>{realm.title}</strong>
+              <em>{realm.short}</em>
             </span>
-          </button>
+          </motion.button>
         );
       })}
-    </section>
+    </motion.section>
   );
 }
 
-function SelectedRealmPanel({ realm, setCurrentPage }) {
-  const Icon = realm.icon;
-  const targetPage = realm.id === "quick" ? "chat" : realm.id === "homework" ? "study" : realm.id;
+function SelectedDoorPanel({ selectedRealm, selectRealm }) {
+  const Icon = selectedRealm.icon;
 
   return (
-    <section className="selected-panel">
+    <AnimatePresence mode="wait">
+      <motion.section
+        animate="visible"
+        className="selected-door-panel"
+        exit={{ opacity: 0, y: -12 }}
+        initial="hidden"
+        key={selectedRealm.id}
+        transition={{ duration: 0.24, ease: "easeOut" }}
+        variants={fadeUp}
+      >
       <div className="panel-icon">
         <Icon size={20} />
       </div>
-      <div>
+      <div className="selected-door-main">
         <span className="eyebrow">Selected door</span>
         <h2>
-          {realm.realm} / {realm.title}
+          {selectedRealm.realm} / {selectedRealm.title}
         </h2>
-        <p>{realm.description}</p>
+        <p>{selectedRealm.detail}</p>
+        <div className="chips">
+          <span>{selectedRealm.short}</span>
+          <span>Adaptive</span>
+          <span>Recommended</span>
+        </div>
       </div>
-      <button className="secondary-button" onClick={() => setCurrentPage(targetPage)} type="button">
+      <div className="selected-door-detail">
+        <div>
+          <strong>What it does</strong>
+          <p>{selectedRealm.detail}</p>
+        </div>
+        <div>
+          <strong>Next step</strong>
+          <p>Open the door or type into Start Here.</p>
+        </div>
+      </div>
+      <button
+        className="secondary-button"
+        onClick={() => selectRealm(selectedRealm.id, true)}
+        type="button"
+      >
         Open Door
       </button>
-    </section>
+      </motion.section>
+    </AnimatePresence>
   );
 }
 
@@ -324,11 +423,18 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
   }
 
   return (
-    <section className="start-panel">
+    <motion.section
+      className="start-panel"
+      initial="hidden"
+      transition={{ duration: 0.34, ease: "easeOut" }}
+      variants={fadeUp}
+      viewport={sectionViewport}
+      whileInView="visible"
+    >
       <div className="panel-heading">
         <span className="eyebrow">Start here</span>
         <h2>What do you want to learn, ask, or review?</h2>
-        <p>This stays the main entry point. The tree chooses context; this box starts work.</p>
+        <p>The tree chooses context; this box starts the work.</p>
       </div>
 
       <textarea
@@ -388,7 +494,65 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
       </div>
 
       {result && <ResultPanel result={result} />}
-    </section>
+    </motion.section>
+  );
+}
+
+function ScrollSectionPreviews() {
+  const previews = [
+    {
+      title: "Continue learning",
+      text: "Pick up the current path without losing the thread.",
+      icon: BookOpen,
+    },
+    {
+      title: "Recent sessions",
+      text: "Review the last questions, lesson drafts, and saved context.",
+      icon: Route,
+    },
+    {
+      title: "Achievements",
+      text: "Track repaired concepts, streaks, and unlocked doors.",
+      icon: Trophy,
+    },
+    {
+      title: "Source library",
+      text: "Keep trusted sources close to lessons and quick answers.",
+      icon: Library,
+    },
+  ];
+
+  return (
+    <motion.section
+      aria-label="OpenDoor previews"
+      className="scroll-preview-grid"
+      initial="hidden"
+      variants={{
+        hidden: {},
+        visible: { transition: { staggerChildren: 0.08 } },
+      }}
+      viewport={sectionViewport}
+      whileInView="visible"
+    >
+      {previews.map((preview) => {
+        const Icon = preview.icon;
+        return (
+          <motion.article
+            className="preview-card"
+            key={preview.title}
+            transition={{ duration: 0.22, ease: "easeOut" }}
+            variants={fadeUp}
+            whileHover={{ y: -6 }}
+          >
+            <span className="preview-icon">
+              <Icon size={20} />
+            </span>
+            <h3>{preview.title}</h3>
+            <p>{preview.text}</p>
+          </motion.article>
+        );
+      })}
+    </motion.section>
   );
 }
 
@@ -431,31 +595,25 @@ function ResultPanel({ result }) {
   );
 }
 
-function HomePage({ selectedRealm, setSelectedRealm, selectedMode, setSelectedMode, userEmail, setCurrentPage }) {
+function HomePage({
+  selectedRealm,
+  selectedRealmId,
+  selectRealm,
+  selectedMode,
+  setSelectedMode,
+  userEmail,
+}) {
   return (
     <>
-      <section className="page-intro">
-        <span className="eyebrow">OpenDoor</span>
-        <h1>Open the door. Find your house.</h1>
-        <p>A learner-modeling platform with an AI tutor sitting on top.</p>
-      </section>
-
-      <YggdrasilMap selectedRealm={selectedRealm} setSelectedRealm={setSelectedRealm} />
-      <SelectedRealmPanel realm={selectedRealm} setCurrentPage={setCurrentPage} />
-
+      <PageIntro />
+      <YggdrasilHero selectedRealmId={selectedRealmId} selectRealm={selectRealm} />
+      <SelectedDoorPanel selectedRealm={selectedRealm} selectRealm={selectRealm} />
       <StartHere
         userEmail={userEmail}
         selectedMode={selectedMode}
         setSelectedMode={setSelectedMode}
       />
-
-      <section className="quiet-card">
-        <h3>No profile yet</h3>
-        <p>
-          Quick answers work now. Create a profile when you want OpenDoor to adapt to goals,
-          level, weak spots, and review timing.
-        </p>
-      </section>
+      <ScrollSectionPreviews />
     </>
   );
 }
@@ -472,10 +630,13 @@ function PlaceholderPage({ title, children }) {
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState("home");
-  const [selectedRealm, setSelectedRealm] = useState(realms[1]);
+  const [selectedRealmId, setSelectedRealmId] = useState("study");
   const [selectedMode, setSelectedMode] = useState("quick");
   const [userEmail, setUserEmail] = useState("local_beta_user@example.local");
   const [homeState, setHomeState] = useState(null);
+
+  const selectedRealm =
+    realms.find((realm) => realm.id === selectedRealmId) || realms[1];
 
   useEffect(() => {
     getHomeState(userEmail)
@@ -488,7 +649,20 @@ export default function App() {
       });
   }, [userEmail]);
 
-  const currentRealm = useMemo(() => selectedRealm, [selectedRealm]);
+  function selectRealm(realmId, openPage = false) {
+    const nextRealm = realms.find((realm) => realm.id === realmId);
+    if (!nextRealm) return;
+
+    setSelectedRealmId(realmId);
+
+    if (openPage) {
+      setCurrentPage(nextRealm.page || "home");
+    }
+  }
+
+  function goToPage(pageId) {
+    setCurrentPage(pageId);
+  }
 
   function startNewSession() {
     sendFeedback("new_session_started", "React shell requested a new session.", null, userEmail).catch(() => {});
@@ -498,8 +672,8 @@ export default function App() {
     <main className="app-shell">
       <Sidebar
         currentPage={currentPage}
-        setCurrentPage={setCurrentPage}
-        currentRealm={currentRealm}
+        goToPage={goToPage}
+        currentRealm={selectedRealm}
         userEmail={userEmail}
         setUserEmail={setUserEmail}
         profileStatus={homeState?.profile_status}
@@ -507,72 +681,86 @@ export default function App() {
       />
 
       <section className="content-shell">
-        {currentPage === "home" && (
-          <HomePage
-            selectedRealm={selectedRealm}
-            setSelectedRealm={setSelectedRealm}
-            selectedMode={selectedMode}
-            setSelectedMode={setSelectedMode}
-            userEmail={userEmail}
-            setCurrentPage={setCurrentPage}
-          />
-        )}
+        <AnimatePresence mode="wait">
+          {currentPage === "home" && (
+            <PageFrame pageId="home">
+              <HomePage
+                selectedRealm={selectedRealm}
+                selectedRealmId={selectedRealmId}
+                selectRealm={selectRealm}
+                selectedMode={selectedMode}
+                setSelectedMode={setSelectedMode}
+                userEmail={userEmail}
+              />
+            </PageFrame>
+          )}
 
-        {currentPage === "chat" && (
-          <PlaceholderPage title="Chat">
-            <StartHere userEmail={userEmail} selectedMode="quick" setSelectedMode={setSelectedMode} />
-          </PlaceholderPage>
-        )}
+          {currentPage === "chat" && (
+            <PageFrame pageId="chat">
+              <PlaceholderPage title="Chat">
+                <StartHere userEmail={userEmail} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />
+              </PlaceholderPage>
+            </PageFrame>
+          )}
 
-        {currentPage === "profile" && (
-          <PlaceholderPage title="Profile">
-            <p>
-              Profile editor moves here next. Normal users will only see their own profile.
-              Admin views stay gated through the Python access helpers.
-            </p>
-          </PlaceholderPage>
-        )}
+          {currentPage === "profile" && (
+            <PageFrame pageId="profile">
+              <PlaceholderPage title="Profile">
+                <p>
+                  Profile editor moves here next. Normal users will only see their own profile.
+                  Admin views stay gated through the Python access helpers.
+                </p>
+              </PlaceholderPage>
+            </PageFrame>
+          )}
 
-        {currentPage === "study" && (
-          <PlaceholderPage title="Study Path">
-            <StartHere userEmail={userEmail} selectedMode="lesson" setSelectedMode={setSelectedMode} />
-          </PlaceholderPage>
-        )}
+          {currentPage === "study" && (
+            <PageFrame pageId="study">
+              <PlaceholderPage title="Study Path">
+                <StartHere userEmail={userEmail} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />
+              </PlaceholderPage>
+            </PageFrame>
+          )}
 
-        {currentPage === "achievements" && (
-          <PlaceholderPage title="Achievements">
-            <div className="achievement-grid">
-              <div className="achievement-card">
-                <Trophy size={20} />
-                <strong>First Door Opened</strong>
-                <span>Build your first OpenDoor lesson.</span>
-              </div>
-              <div className="achievement-card">
-                <Sparkles size={20} />
-                <strong>Spark</strong>
-                <span>Ask your first quick question.</span>
-              </div>
-              <div className="achievement-card">
-                <Route size={20} />
-                <strong>Fresh Torch</strong>
-                <span>Start a new lightweight session.</span>
-              </div>
-            </div>
-          </PlaceholderPage>
-        )}
+          {currentPage === "achievements" && (
+            <PageFrame pageId="achievements">
+              <PlaceholderPage title="Achievements">
+                <div className="achievement-grid">
+                  <div className="achievement-card">
+                    <Trophy size={20} />
+                    <strong>First Door Opened</strong>
+                    <span>Build your first OpenDoor lesson.</span>
+                  </div>
+                  <div className="achievement-card">
+                    <Sparkles size={20} />
+                    <strong>Spark</strong>
+                    <span>Ask your first quick question.</span>
+                  </div>
+                  <div className="achievement-card">
+                    <Route size={20} />
+                    <strong>Fresh Torch</strong>
+                    <span>Start a new lightweight session.</span>
+                  </div>
+                </div>
+              </PlaceholderPage>
+            </PageFrame>
+          )}
 
-        {currentPage === "rules" && (
-          <PlaceholderPage title="Build Rules">
-            <div className="rules-list">
-              <p>Problem first, technology second.</p>
-              <p>No fake confidence.</p>
-              <p>No generic AI copy.</p>
-              <p>No generic AI UI.</p>
-              <p>Every feature needs a test.</p>
-              <p>Runtime data stays out of Git.</p>
-            </div>
-          </PlaceholderPage>
-        )}
+          {currentPage === "rules" && (
+            <PageFrame pageId="rules">
+              <PlaceholderPage title="Build Rules">
+                <div className="rules-list">
+                  <p>Problem first, technology second.</p>
+                  <p>No fake confidence.</p>
+                  <p>No generic AI copy.</p>
+                  <p>No generic AI UI.</p>
+                  <p>Every feature needs a test.</p>
+                  <p>Runtime data stays out of Git.</p>
+                </div>
+              </PlaceholderPage>
+            </PageFrame>
+          )}
+        </AnimatePresence>
       </section>
     </main>
   );

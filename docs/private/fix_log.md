@@ -144,3 +144,16 @@ Verification:
 
 Verification:
 - `.venv\Scripts\python.exe -m py_compile opendoor_beta.py opendoor_theme.py yggdrasil_ui.py`
+
+## 2026-07-04 - Replace boxed Yggdrasil with CSS living tree
+- Status: applied after `npm run build` verification.
+- Replaced the boxed React Yggdrasil map with a CSS/SVG living tree hero, visible roots, cosmic ring, particle orb, starfield, nebula gradients, selected branch glow, and realm-node controls.
+- Removed the duplicate exposed door-button row by making realm nodes the only tree controls.
+- Fixed the stale selected-realm flow by storing only `selectedRealmId` and deriving `selectedRealm` from the realm list.
+- Kept the React/Vite frontend, Python backend API, sidebar, Start Here input, selected-door panel, quick answers, lesson builder, and achievements shell.
+
+## 2026-07-04 - Add motion foundation for futuristic interface
+- Status: applied after `npm run build` verification.
+- Installed Framer Motion for the React/Vite frontend without adding Three.js, GSAP, image assets, or stock assets.
+- Added quiet page fade/slide transitions, hero entrance motion, realm node hover/tap motion, selected-door panel reveal, Start Here reveal, scroll reveal for lower preview cards, and active navigation continuity.
+- Preserved Python API calls, Start Here, selectedRealmId as the single source of truth, and the CSS/SVG Yggdrasil tree.
