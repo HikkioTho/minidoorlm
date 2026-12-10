@@ -131,8 +131,42 @@ def test_local_baseline_is_honest_when_it_knows_nothing():
     finally:
         os.environ.pop("OPENDOOR_LLM_PROVIDER", None)
 
-    assert reply.provider == "local" and "retrieval baseline" in reply.text
+    assert reply.provider == "local" and "baseline" in reply.text and "guess" in reply.text
     print("test_local_baseline_is_honest_when_it_knows_nothing ... passed")
+
+
+def test_tutor_voice_behaves_like_a_tutor():
+    from tutor_voice import tutor_reply
+
+    def turn(history, text):
+        history.append({"role": "user", "content": text})
+        reply, error = tutor_reply(history)
+        assert error is None
+        history.append({"role": "assistant", "content": reply})
+        return reply
+
+    history = []
+    assert "Related topics" not in turn(history, "hello") and "working on" in history[-1]["content"]
+
+    first = turn(history, "explain photosynthesis")
+    assert "Photosynthesis" in first and "Quick check" in first
+
+    again = turn(history, "i don't get it")
+    assert "different angle" in again and again != first, "Confusion must change the explanation, not repeat it."
+    assert "Photosynthesis" in again, "The re-teach has to stay on the previous topic."
+
+    assert "Anytime" in turn(history, "thanks")
+
+    unknown = turn([], "zxqv wibble frobnicate")
+    assert "don't have that one" in unknown, "With no match it must say so, not bluff."
+    print("test_tutor_voice_behaves_like_a_tutor ... passed")
+
+
+def test_guarded_system_prompt_sets_the_tutor_voice():
+    prompt = chat_lab.GUARDED_SYSTEM.lower()
+    for phrase in ("tutor", "never open with praise", "change the angle", "never invent sources"):
+        assert phrase in prompt, phrase
+    print("test_guarded_system_prompt_sets_the_tutor_voice ... passed")
 
 
 def test_provider_response_parsing():
@@ -168,6 +202,8 @@ def main():
     test_redteam_log_is_closed_when_unlocked_is_off()
     test_conversation_must_end_with_user_turn()
     test_local_baseline_is_honest_when_it_knows_nothing()
+    test_tutor_voice_behaves_like_a_tutor()
+    test_guarded_system_prompt_sets_the_tutor_voice()
     test_provider_response_parsing()
     test_chat_page_is_served()
     print("\nAll chat lab smoke tests passed.")

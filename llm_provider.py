@@ -30,9 +30,6 @@ ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-5"
 DEFAULT_OPENAI_BASE_URL = "http://127.0.0.1:11434/v1"
 REQUEST_TIMEOUT_SECONDS = 120
-# Retrieval scores for a genuine topic match start around 9; a single shared
-# filler word ("make", "work") scores about 5. Below this, say nothing.
-LOCAL_MIN_MATCH_SCORE = 8.0
 
 
 class ProviderError(RuntimeError):
@@ -155,41 +152,14 @@ def _generate_openai(messages, system: str, max_tokens: int) -> ProviderReply:
 
 
 def _generate_local(messages, system: str, max_tokens: int) -> ProviderReply:
-    """Retrieval baseline: honest about being a lookup, not a language model."""
+    """Retrieval baseline in a tutor's voice. Not a language model; see tutor_voice."""
+
+    from tutor_voice import tutor_reply
 
     started = time.monotonic()
-    question = messages[-1]["content"]
-
-    try:
-        from learning_search import search_learning_objects
-
-        hits = search_learning_objects(question, limit=3)
-    except Exception as error:  # a broken knowledge base must not break chat
-        hits = []
-        lookup_error = str(error)
-    else:
-        lookup_error = ""
-
-    if hits and hits[0].score >= LOCAL_MIN_MATCH_SCORE:
-        best = hits[0].learning_object
-        parts = [best.answer or best.content]
-        if best.misconceptions:
-            parts.append("Common misconception: " + best.misconceptions[0])
-        if best.learning_questions:
-            parts.append("Try this: " + best.learning_questions[0])
-        related = [hit.learning_object.topic for hit in hits[1:] if hit.score >= LOCAL_MIN_MATCH_SCORE]
-        if related:
-            parts.append("Related topics in the knowledge base: " + ", ".join(related) + ".")
-        text = "\n\n".join(part for part in parts if part)
-    else:
-        text = (
-            "I'm running on the built-in retrieval baseline, which only looks things up in "
-            "OpenDoor's knowledge base, and I found nothing relevant for that question. "
-            "To get free-form answers, set ANTHROPIC_API_KEY (or OPENDOOR_LLM_BASE_URL for a "
-            "local model) and restart the backend."
-        )
-        if lookup_error:
-            text += f"\n\n(Knowledge base lookup error: {lookup_error})"
+    text, error = tutor_reply(messages)
+    if error:
+        text += f"\n\n(Knowledge base error: {error})"
 
     return ProviderReply(text, "local", "retrieval-baseline", int((time.monotonic() - started) * 1000))
 
