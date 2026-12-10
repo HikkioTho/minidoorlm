@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
@@ -103,14 +103,33 @@ const branchPaths = {
   challenge: "M 600 620 C 720 625, 790 595, 828 516",
 };
 
+// Realm status comes from /api/growth/state's `realms`, which the backend
+// computes from real evidence per realm (homework mastery, reviews due,
+// weak spots, concepts in flower). A realm with no evidence keeps its
+// static label instead of showing a made-up number.
 function realmStatusLabel(realm, growthState) {
-  const domain = growthState?.domains?.[realm.id];
+  return growthState?.realms?.[realm.id]?.label || realm.short;
+}
 
-  if (domain && domain.concept_count > 0) {
-    return `${Math.round(domain.average_mastery * 100)}% mastery`;
-  }
+const SNAPSHOT_SUMMARY_CHARS = 1500;
 
-  return realm.short;
+function summarizeResult(result) {
+  if (!result) return "";
+  return String(result.answer || result.formatted || result.message || "").slice(0, SNAPSHOT_SUMMARY_CHARS);
+}
+
+function firstNextAction(result) {
+  if (!result || !Array.isArray(result.next_actions) || !result.next_actions.length) return "";
+  return String(result.next_actions[0]).slice(0, 300);
+}
+
+function snapshotFromActivity(activity) {
+  return {
+    activeTopic: String(activity.topic).slice(0, 500),
+    lastSummary: summarizeResult(activity.result),
+    nextBestAction: firstNextAction(activity.result),
+    recentEvents: [`user (${activity.mode}): ${activity.topic}`.slice(0, 300)],
+  };
 }
 
 const navItems = [
@@ -831,6 +850,30 @@ export default function App() {
   const selectedRealm =
     realms.find((realm) => realm.id === selectedRealmId) || realms[1];
 
+  // Save the session snapshot when the tab is closed or reloaded, not only
+  // when "new session" is clicked, so the next visit can resume. keepalive
+  // lets the request finish after the page is gone. Refs hold the latest
+  // values for the listener; savedActivityRef stops saving the same
+  // activity twice.
+  const lastActivityRef = useRef(null);
+  const userEmailRef = useRef(userEmail);
+  const savedActivityRef = useRef(null);
+  lastActivityRef.current = lastActivity;
+  userEmailRef.current = userEmail;
+
+  useEffect(() => {
+    function saveOnLeave() {
+      const activity = lastActivityRef.current;
+      if (!activity?.topic || savedActivityRef.current === activity) return;
+
+      savedActivityRef.current = activity;
+      closeSession(userEmailRef.current, snapshotFromActivity(activity), { keepalive: true }).catch(() => {});
+    }
+
+    window.addEventListener("pagehide", saveOnLeave);
+    return () => window.removeEventListener("pagehide", saveOnLeave);
+  }, []);
+
   useEffect(() => {
     let isMounted = true;
 
@@ -882,25 +925,11 @@ export default function App() {
     setLastActivity(activity);
   }
 
-  function summarizeResult(result) {
-    if (!result) return "";
-    return result.answer || result.formatted || result.message || "";
-  }
-
-  function firstNextAction(result) {
-    if (!result || !Array.isArray(result.next_actions) || !result.next_actions.length) return "";
-    return result.next_actions[0];
-  }
-
   async function startNewSession() {
-    if (lastActivity?.topic) {
+    if (lastActivity?.topic && savedActivityRef.current !== lastActivity) {
       try {
-        await closeSession(userEmail, {
-          activeTopic: lastActivity.topic,
-          lastSummary: summarizeResult(lastActivity.result),
-          nextBestAction: firstNextAction(lastActivity.result),
-          recentEvents: [`user (${lastActivity.mode}): ${lastActivity.topic}`],
-        });
+        await closeSession(userEmail, snapshotFromActivity(lastActivity));
+        savedActivityRef.current = lastActivity;
       } catch (error) {
         // Best-effort: a learner should always be able to start a fresh
         // session, even if the API is offline right now.

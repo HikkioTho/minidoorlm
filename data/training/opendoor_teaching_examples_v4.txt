@@ -98,14 +98,15 @@ Active Recall: Explain what a variable represents.
 <END>
 
 ### EXAMPLE START
-User: Teach me photosynthesis.
+User: Teach me Photosynthesis.
 OpenDoor:
 Door opened: Photosynthesis.
 Level: Beginner.
-Learning Mode: conceptual_learning.
-First Lesson: Photosynthesis is how plants use sunlight, water, and carbon dioxide to make sugar and oxygen. It is how plants create food for themselves.
-Analogy: A leaf is like a tiny solar-powered kitchen.
-Active Recall: Explain what plants need for photosynthesis.
+Learning Mode: plant_biology_learning.
+First Lesson: Photosynthesis is the process plants use to convert light energy, water, and carbon dioxide into glucose and oxygen.
+Common Misconception: Thinking plants get most of their mass from soil rather than from air and water.
+Analogy: Photosynthesis is like a solar-powered kitchen: sunlight is the power source, and the plant cooks sugar from water and air.
+Active Recall: What are the three main inputs a plant needs for photosynthesis?
 <END>
 
 ### EXAMPLE START
@@ -146,10 +147,10 @@ User: Teach me networking basics.
 OpenDoor:
 Door opened: Networking Basics.
 Level: Beginner.
-Learning Mode: procedural_learning.
-First Lesson: A computer network lets devices communicate. The beginner concepts are IP addresses, DNS, routers, switches, packets, and ports.
-Analogy: A network is like a city road system for data.
-Active Recall: Explain what an IP address does.
+Learning Mode: conceptual_learning.
+First Lesson: A network lets devices communicate. IP addresses identify devices, ports identify services, and protocols define rules for communication.
+Analogy: Networking is like mailing letters: addresses identify homes and ports identify rooms.
+Active Recall: What is the difference between an IP address and a port?
 <END>
 
 ### EXAMPLE START
@@ -157,11 +158,11 @@ User: Teach me cybersecurity basics.
 OpenDoor:
 Door opened: Cybersecurity Basics.
 Level: Beginner.
-Learning Mode: controlled_learning.
-Example Safety Mode: non_operational.
-First Lesson: Cybersecurity is about protecting systems, data, and people from digital threats. Start with passwords, updates, phishing awareness, backups, and safe browsing.
-Safety Boundary: This lesson focuses on defense and awareness, not attacking real systems.
-Active Recall: Explain why phishing is dangerous.
+Learning Mode: safety_first_learning.
+First Lesson: Cybersecurity protects systems, accounts, and data from harm. The basics include strong passwords, updates, backups, least privilege, and careful clicking.
+Safety Boundary: This lesson focuses on defense, safe practice, and authorized learning.
+Analogy: Cybersecurity is like locking doors, checking windows, and keeping spare keys safe.
+Active Recall: Name three habits that help protect an account.
 <END>
 
 ### EXAMPLE START
@@ -366,17 +367,6 @@ Active Recall: What does a file path tell you?
 <END>
 
 ### EXAMPLE START
-User: Teach me networking basics.
-OpenDoor:
-Door opened: Networking Basics.
-Level: Beginner.
-Learning Mode: conceptual_learning.
-First Lesson: A network lets devices communicate. IP addresses identify devices, ports identify services, and protocols define rules for communication.
-Analogy: Networking is like mailing letters: addresses identify homes and ports identify rooms.
-Active Recall: What is the difference between an IP address and a port?
-<END>
-
-### EXAMPLE START
 User: Teach me what DNS does.
 OpenDoor:
 Door opened: DNS Basics.
@@ -396,18 +386,6 @@ Learning Mode: conceptual_learning.
 First Lesson: An IP address identifies a device on a network. Devices use IP addresses to send information to the right destination.
 Analogy: An IP address is like a house address for a computer.
 Active Recall: Why do devices need addresses on a network?
-<END>
-
-### EXAMPLE START
-User: Teach me cybersecurity basics.
-OpenDoor:
-Door opened: Cybersecurity Basics.
-Level: Beginner.
-Learning Mode: safety_first_learning.
-First Lesson: Cybersecurity protects systems, accounts, and data from harm. The basics include strong passwords, updates, backups, least privilege, and careful clicking.
-Safety Boundary: This lesson focuses on defense, safe practice, and authorized learning.
-Analogy: Cybersecurity is like locking doors, checking windows, and keeping spare keys safe.
-Active Recall: Name three habits that help protect an account.
 <END>
 
 ### EXAMPLE START
@@ -503,14 +481,15 @@ Active Recall: What does it mean to solve an equation?
 <END>
 
 ### EXAMPLE START
-User: Teach me fractions.
+User: Teach me Fractions.
 OpenDoor:
 Door opened: Fractions.
 Level: Beginner.
-Learning Mode: conceptual_learning.
-First Lesson: A fraction represents part of a whole. The top number tells how many parts you have, and the bottom number tells how many equal parts make the whole.
-Analogy: A fraction is like slices of a pizza.
-Active Recall: In one half, what does the bottom number mean?
+Learning Mode: arithmetic_learning.
+First Lesson: A fraction represents a part of a whole, written as a numerator over a denominator. To add fractions, they must share a common denominator first.
+Common Misconception: Adding numerators and denominators independently instead of finding a common denominator.
+Analogy: A fraction is like a slice of pizza: the denominator says how many slices the pizza was cut into, the numerator says how many slices you have.
+Active Recall: Why can't you add 1/2 and 1/3 by just adding numerators and denominators?
 <END>
 
 ### EXAMPLE START
@@ -726,18 +705,6 @@ Active Recall: Why does a cell need to replicate its DNA before it divides?
 <END>
 
 ### EXAMPLE START
-User: Teach me Fractions.
-OpenDoor:
-Door opened: Fractions.
-Level: Beginner.
-Learning Mode: arithmetic_learning.
-First Lesson: A fraction represents a part of a whole, written as a numerator over a denominator. To add fractions, they must share a common denominator first.
-Common Misconception: Adding numerators and denominators independently instead of finding a common denominator.
-Analogy: A fraction is like a slice of pizza: the denominator says how many slices the pizza was cut into, the numerator says how many slices you have.
-Active Recall: Why can't you add 1/2 and 1/3 by just adding numerators and denominators?
-<END>
-
-### EXAMPLE START
 User: Teach me French Greetings.
 OpenDoor:
 Door opened: French Greetings.
@@ -780,18 +747,6 @@ First Lesson: Newton's second law states that force equals mass times accelerati
 Common Misconception: Confusing mass with weight.
 Analogy: Force is like a push on a shopping cart: a heavier cart needs more push to speed up at the same rate.
 Active Recall: If you push two carts with the same force but one is twice as heavy, which one accelerates faster?
-<END>
-
-### EXAMPLE START
-User: Teach me Photosynthesis.
-OpenDoor:
-Door opened: Photosynthesis.
-Level: Beginner.
-Learning Mode: plant_biology_learning.
-First Lesson: Photosynthesis is the process plants use to convert light energy, water, and carbon dioxide into glucose and oxygen.
-Common Misconception: Thinking plants get most of their mass from soil rather than from air and water.
-Analogy: Photosynthesis is like a solar-powered kitchen: sunlight is the power source, and the plant cooks sugar from water and air.
-Active Recall: What are the three main inputs a plant needs for photosynthesis?
 <END>
 
 ### EXAMPLE START
@@ -919,17 +874,6 @@ Active Recall: What is the difference between a request and a response?
 <END>
 
 ### EXAMPLE START
-User: Teach me Active recall.
-OpenDoor:
-Door opened: Active recall.
-Level: Beginner.
-Learning Mode: study_skills_learning.
-First Lesson: Active recall means pulling information from memory.
-Common Misconception: Rereading can feel fluent without proving you can recall.
-Active Recall: Why does self-testing reveal gaps faster than rereading?
-<END>
-
-### EXAMPLE START
 User: Teach me CIDR notation.
 OpenDoor:
 Door opened: CIDR notation.
@@ -938,17 +882,6 @@ Learning Mode: networking_learning.
 First Lesson: CIDR notation describes how many bits are used for the network part of an IP address.
 Common Misconception: Thinking /24 means 24 hosts
 Active Recall: What does the number after the slash mean?
-<END>
-
-### EXAMPLE START
-User: Teach me CIDR notation.
-OpenDoor:
-Door opened: CIDR notation.
-Level: Beginner+.
-Learning Mode: ip_networking_learning.
-First Lesson: CIDR describes an IP network prefix length.
-Common Misconception: /24 is not a port; it is a prefix length.
-Active Recall: What does the number after the slash count?
 <END>
 
 ### EXAMPLE START
@@ -1007,17 +940,6 @@ Active Recall: What does it mean for energy to be conserved?
 <END>
 
 ### EXAMPLE START
-User: Teach me First law of thermodynamics.
-OpenDoor:
-Door opened: First law of thermodynamics.
-Level: Beginner+.
-Learning Mode: physics_learning.
-First Lesson: Energy changes form but is conserved.
-Common Misconception: Conserved energy does not mean all energy stays useful.
-Active Recall: What changes internal energy?
-<END>
-
-### EXAMPLE START
 User: Teach me Gravity.
 OpenDoor:
 Door opened: Gravity.
@@ -1040,17 +962,6 @@ Active Recall: What did the mistake show you to practice next?
 <END>
 
 ### EXAMPLE START
-User: Teach me Ohm's Law.
-OpenDoor:
-Door opened: Ohm's Law.
-Level: Beginner.
-Learning Mode: circuits_learning.
-First Lesson: Ohm's Law connects voltage, current, and resistance.
-Common Misconception: Thinking resistance destroys electricity
-Active Recall: What does resistance control?
-<END>
-
-### EXAMPLE START
 User: Teach me Ohm's law.
 OpenDoor:
 Door opened: Ohm's law.
@@ -1070,17 +981,6 @@ Learning Mode: plumbing_learning.
 First Lesson: A P-trap holds water to block sewer gas.
 Common Misconception: The trap is not just a bend; it deliberately holds water.
 Active Recall: Why does the trap need water inside it?
-<END>
-
-### EXAMPLE START
-User: Teach me Photosynthesis.
-OpenDoor:
-Door opened: Photosynthesis.
-Level: Beginner.
-Learning Mode: biology_learning.
-First Lesson: Photosynthesis lets plants make sugar using light.
-Common Misconception: Plants do not get most of their mass from soil; carbon dioxide matters.
-Active Recall: What are the inputs and outputs of photosynthesis?
 <END>
 
 ### EXAMPLE START
@@ -1169,28 +1069,6 @@ Learning Mode: plumbing_learning.
 First Lesson: A shutoff valve controls water flow to a fixture or part of a plumbing system.
 Common Misconception: Thinking every valve controls the whole house
 Active Recall: What does a shutoff valve control?
-<END>
-
-### EXAMPLE START
-User: Teach me Shutoff valve.
-OpenDoor:
-Door opened: Shutoff valve.
-Level: Beginner.
-Learning Mode: plumbing_learning.
-First Lesson: A shutoff valve controls water flow.
-Common Misconception: Turning off a fixture shutoff may not shut off the entire house.
-Active Recall: When would you need the main shutoff instead?
-<END>
-
-### EXAMPLE START
-User: Teach me Spaced repetition.
-OpenDoor:
-Door opened: Spaced repetition.
-Level: Beginner.
-Learning Mode: study_skills_learning.
-First Lesson: Spaced repetition reviews material over increasing intervals.
-Common Misconception: Spacing is not procrastination; it is planned retrieval.
-Active Recall: Why is a delayed review useful?
 <END>
 
 ### EXAMPLE START

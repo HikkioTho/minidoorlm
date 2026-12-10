@@ -11,6 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from feed_knowledge_base import (  # noqa: E402
+    dedupe_by_prompt,
     learning_object_to_example,
     normalize_block,
     parse_examples,
@@ -85,7 +86,32 @@ def test_normalize_block_ignores_whitespace_and_case():
     print("test_normalize_block_ignores_whitespace_and_case ... passed")
 
 
+def test_dedupe_keeps_one_fullest_example_per_prompt():
+    short = "### EXAMPLE START\nUser: Teach me CIDR notation.\nOpenDoor:\nFirst Lesson: Prefix length.\n<END>"
+    full = (
+        "### EXAMPLE START\nUser: Teach me cidr notation\nOpenDoor:\n"
+        "First Lesson: CIDR describes how many bits are the network part.\n<END>"
+    )
+    other = "### EXAMPLE START\nUser: Teach me DNS.\nOpenDoor:\nFirst Lesson: Names to addresses.\n<END>"
+
+    result = dedupe_by_prompt([short, other, full])
+    assert result == [full, other], result
+    print("test_dedupe_keeps_one_fullest_example_per_prompt ... passed")
+
+
+def test_shipped_v4_dataset_has_no_repeated_prompts():
+    from feed_knowledge_base import OUTPUT_DATASET, parse_examples, prompt_key
+
+    examples = parse_examples(OUTPUT_DATASET.read_text(encoding="utf-8"))
+    keys = [prompt_key(example) for example in examples]
+    repeated = sorted({key for key in keys if keys.count(key) > 1})
+    assert not repeated, repeated
+    print("test_shipped_v4_dataset_has_no_repeated_prompts ... passed")
+
+
 def main():
+    test_dedupe_keeps_one_fullest_example_per_prompt()
+    test_shipped_v4_dataset_has_no_repeated_prompts()
     test_content_free_object_produces_no_example()
     test_learning_object_renders_expected_fields()
     test_parse_examples_round_trips_with_generation()

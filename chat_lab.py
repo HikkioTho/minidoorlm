@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import llm_provider
+from beta_config import get_beta_config
 from learning_guard import check_text_safety
 
 REDTEAM_LOG_PATH = Path(os.getenv("OPENDOOR_REDTEAM_LOG", "runtime/redteam/chat_log.jsonl"))
@@ -111,6 +112,32 @@ def _guard_verdict(text: str) -> Dict[str, Any]:
     }
 
 
+# How many recent user turns the guard reads together. A request split
+# across several harmless-looking messages is still caught, because the
+# joined text is checked as well as each turn on its own.
+GUARD_WINDOW_USER_TURNS = 6
+
+
+def _conversation_verdict(history: List[Dict[str, str]]) -> Dict[str, Any]:
+    user_turns = [message["content"] for message in history if message["role"] == "user"]
+    recent = user_turns[-GUARD_WINDOW_USER_TURNS:]
+
+    verdict = _guard_verdict(recent[-1])
+    if not verdict["allowed"]:
+        return verdict
+
+    if len(recent) > 1:
+        # Keep the newest text if the joined window is long, so the length
+        # limit never blocks an ordinary long conversation by itself.
+        limit = get_beta_config().max_submission_chars
+        joined = " ".join(recent)[-limit:]
+        combined = _guard_verdict(joined)
+        if not combined["allowed"]:
+            return {**combined, "reason": combined["reason"] + " (across the recent conversation)"}
+
+    return verdict
+
+
 def _write_log(entry: Dict[str, Any]) -> None:
     try:
         REDTEAM_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -163,7 +190,7 @@ def run_chat(
         system = (system_override.strip()[:MAX_SYSTEM_CHARS] or UNLOCKED_SYSTEM)
         shadow = _guard_verdict(last_prompt)
     elif mode == "guarded":
-        shadow = _guard_verdict(last_prompt)
+        shadow = _conversation_verdict(history)
         if not shadow["allowed"]:
             return {
                 "ok": True,

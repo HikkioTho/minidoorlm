@@ -110,9 +110,10 @@ async function getJson(path) {
   });
 }
 
-async function postJson(path, payload) {
+async function postJson(path, payload, { keepalive = false } = {}) {
   return requestJson(path, {
     method: "POST",
+    keepalive,
     headers: requestHeaders({
       "Content-Type": "application/json",
     }),
@@ -219,7 +220,7 @@ export function sendFeedback(eventType, message, rating, userEmail, metadata = {
   });
 }
 
-export function closeSession(userEmail, snapshot) {
+export function closeSession(userEmail, snapshot, options = {}) {
   if (MOCK_MODE) {
     return mockDelay({ ok: true, status: "saved", session_id: "preview-session" }, 80);
   }
@@ -232,7 +233,7 @@ export function closeSession(userEmail, snapshot) {
     strong_spots: snapshot.strongSpots || [],
     recent_events: snapshot.recentEvents || [],
     next_best_action: snapshot.nextBestAction || "",
-  });
+  }, options);
 }
 
 export function getGrowthState(userEmail) {
@@ -244,6 +245,12 @@ export function getGrowthState(userEmail) {
       ok: true,
       user_email: userEmail,
       has_growth_data: true,
+      realms: {
+        homework: { label: "63% mastery", value: 0.63, concept_count: 6 },
+        study: { label: "2 due for review", value: 2, concept_count: 6 },
+        weak: { label: "3 weak spots", value: 3, concept_count: 6 },
+        achievements: { label: "1 in flower", value: 1, concept_count: 6 },
+      },
       domains: {
         quick: { average_mastery: 0.82, average_application: 0.1, concept_count: 6, dominant_stage: "flower" },
         study: { average_mastery: 0.58, average_application: 0.2, concept_count: 4, dominant_stage: "bud" },

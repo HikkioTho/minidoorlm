@@ -986,14 +986,6 @@ button:disabled {
   .achievement-grid {
     grid-template-columns: 1fr;
   }
-
-  .preview-mode-badge {
-    left: var(--space-4);
-    right: var(--space-4);
-    bottom: var(--space-3);
-    transform: none;
-    max-width: none;
-  }
 }
 
 @media (max-width: 460px) {

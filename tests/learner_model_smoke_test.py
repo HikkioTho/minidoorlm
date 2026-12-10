@@ -33,7 +33,16 @@ def test_misconceptions_dedupe_instead_of_duplicating():
         active = learner_model.list_misconceptions("user_a@example.com", "fractions", db_path=db_path)
         assert len(active) == 1, "Repeated detection of the same misconception should not duplicate rows."
 
-        learner_model.resolve_misconception(active[0].id, resolution_note="Walked through common denominators.", db_path=db_path)
+        # Another learner cannot resolve it.
+        assert not learner_model.resolve_misconception(active[0].id, user_id="intruder@example.com", db_path=db_path)
+        assert learner_model.has_active_misconception("user_a@example.com", "fractions", db_path=db_path)
+
+        assert learner_model.resolve_misconception(
+            active[0].id,
+            user_id="user_a@example.com",
+            resolution_note="Walked through common denominators.",
+            db_path=db_path,
+        )
         assert not learner_model.has_active_misconception("user_a@example.com", "fractions", db_path=db_path)
 
     with_temp_db(run)
@@ -126,7 +135,23 @@ def test_diagnose_gap_returns_none_when_everything_is_strong():
     print("test_diagnose_gap_returns_none_when_everything_is_strong ... passed")
 
 
+def test_mastered_is_reachable_with_steady_evidence():
+    def run(db_path):
+        user_id = "user_f@example.com"
+        for _ in range(6):
+            growth_engine.record_evidence(
+                user_id, "ohms_law", "Ohm's Law", domain="electronics", correct=True, application=True, db_path=db_path
+            )
+
+        state = learner_model.get_learner_state(user_id, "ohms_law", db_path=db_path)
+        assert state["knowledge_state"] == "mastered", state
+
+    with_temp_db(run)
+    print("test_mastered_is_reachable_with_steady_evidence ... passed")
+
+
 def main():
+    test_mastered_is_reachable_with_steady_evidence()
     test_misconceptions_dedupe_instead_of_duplicating()
     test_confidence_competence_quadrants()
     test_knowledge_state_reflects_misconceptions_over_raw_mastery()

@@ -14,7 +14,7 @@
         "whole_numbers"
       ],
       "unlocks": [
-        "ratios",
+        "mathematics.ratios.basics.concept_seed.v1",
         "percentages"
       ],
       "misconceptions": [
@@ -46,7 +46,7 @@
         "mathematics.fractions.basics.concept_seed.v1"
       ],
       "unlocks": [
-        "proportional_reasoning"
+        "mathematics.proportional_reasoning.concept_seed.v1"
       ],
       "misconceptions": [
         "Treating a ratio like a fixed amount instead of a relationship that scales."
@@ -175,7 +175,7 @@
       "difficulty": "beginner",
       "content": "Photosynthesis is the process plants use to convert light energy, water, and carbon dioxide into glucose and oxygen.",
       "unlocks": [
-        "cellular_respiration"
+        "biology.cellular_respiration.concept_seed.v1"
       ],
       "misconceptions": [
         "Thinking plants get most of their mass from soil rather than from air and water."

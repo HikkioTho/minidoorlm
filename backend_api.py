@@ -153,6 +153,7 @@ class MisconceptionRequest(BaseModel):
 
 
 class MisconceptionResolveRequest(BaseModel):
+    user_email: Optional[str] = None
     resolution_note: str = ""
 
 
@@ -264,20 +265,25 @@ def growth_state(user_email: str = "local_beta_user@example.local") -> Dict[str,
 
     Honest status: only homework review currently records evidence here
     (see /api/homework-review), so a learner who has only used quick
-    answers or lessons will show no domains yet. That is intentional —
+    answers or lessons will show no domains yet. That is intentional --
     an empty tree is more honest than a decorative one.
+
+    ``realms`` maps the tree's realm ids (study, weak, achievements,
+    homework) to a status computed from that evidence; realms with nothing
+    real to show are absent and keep their static label.
     """
 
     safe_user_email = normalize_user_email(user_email)
 
     try:
-        from growth_engine import domain_summary
+        from growth_engine import domain_summary, realm_summary
 
         domains = domain_summary(safe_user_email)
         return {
             "ok": True,
             "user_email": safe_user_email,
             "domains": domains,
+            "realms": realm_summary(safe_user_email),
             "has_growth_data": bool(domains),
         }
     except Exception as error:
@@ -285,6 +291,7 @@ def growth_state(user_email: str = "local_beta_user@example.local") -> Dict[str,
             "ok": False,
             "user_email": safe_user_email,
             "domains": {},
+            "realms": {},
             "has_growth_data": False,
             "error": str(error),
         }
@@ -355,8 +362,29 @@ def chat_redteam_log(request: Request, limit: int = 50) -> Dict[str, Any]:
     return {"ok": True, "entries": chat_lab.read_log(limit)}
 
 
+def catalog_writes_allowed(request: Request) -> bool:
+    """The concept catalog is shared by every learner, so writing to it is
+    an operator action: allowed from the machine running the backend, or
+    anywhere when OPENDOOR_ALLOW_CATALOG_WRITES=1 is set deliberately."""
+
+    if os.getenv("OPENDOOR_ALLOW_CATALOG_WRITES", "").strip().lower() in {"1", "true", "yes", "on"}:
+        return True
+
+    import chat_lab
+
+    return chat_lab.is_loopback(chat_client_host(request))
+
+
+def require_catalog_writes(request: Request) -> None:
+    if not catalog_writes_allowed(request):
+        raise HTTPException(
+            status_code=403,
+            detail="Concept catalog changes are only accepted from the machine running the backend.",
+        )
+
+
 @app.post("/api/concepts")
-def register_concept(payload: ConceptRequest) -> Dict[str, Any]:
+def register_concept(payload: ConceptRequest, request: Request) -> Dict[str, Any]:
     """Register or update a concept in the knowledge graph.
 
     No subject list is hard-coded (handoff/teaching-spec principle 5) --
@@ -365,6 +393,7 @@ def register_concept(payload: ConceptRequest) -> Dict[str, Any]:
     branching elsewhere.
     """
 
+    require_catalog_writes(request)
     concept_id = validate_text_field("concept id", payload.concept_id, max_chars=200)
 
     try:
@@ -385,7 +414,8 @@ def register_concept(payload: ConceptRequest) -> Dict[str, Any]:
 
 
 @app.post("/api/concepts/relate")
-def relate_concepts(payload: ConceptRelationRequest) -> Dict[str, Any]:
+def relate_concepts(payload: ConceptRelationRequest, request: Request) -> Dict[str, Any]:
+    require_catalog_writes(request)
     from_concept_id = validate_text_field("from concept id", payload.from_concept_id, max_chars=200)
     to_concept_id = validate_text_field("to concept id", payload.to_concept_id, max_chars=200)
 
@@ -488,7 +518,12 @@ def list_misconceptions_endpoint(
 def resolve_misconception_endpoint(misconception_id: int, payload: MisconceptionResolveRequest) -> Dict[str, Any]:
     from learner_model import resolve_misconception
 
-    resolve_misconception(misconception_id, resolution_note=payload.resolution_note)
+    user_email = normalize_user_email(payload.user_email)
+    note = validate_text_field("resolution note", payload.resolution_note, max_chars=1000, required=False)
+
+    if not resolve_misconception(misconception_id, user_id=user_email, resolution_note=note):
+        raise HTTPException(status_code=404, detail="No active misconception with that id for this learner.")
+
     return {"ok": True, "status": "resolved"}
 
 
@@ -642,12 +677,17 @@ def homework_review(payload: HomeworkReviewRequest) -> Dict[str, Any]:
         try:
             from growth_engine import record_evidence
 
+            concept_id, domain = homework_concept(topic)
+            quality = HOMEWORK_QUALITY.get(review.label, 1)
             record_evidence(
                 user_id=user_email,
-                concept_id=topic,
+                concept_id=concept_id,
                 concept_name=topic,
-                domain="homework",
-                correct=review.label in {"strong_beta_review", "needs_more_detail"},
+                domain=domain,
+                correct=quality >= 4,
+                quality=quality,
+                evidence_type="homework_review",
+                note=review.label,
             )
         except Exception:
             # Growth tracking is best-effort: a storage problem here should
@@ -704,6 +744,45 @@ def feedback(payload: FeedbackRequest) -> Dict[str, Any]:
         "status": "logged",
         "message": "Feedback captured for OpenDoor review.",
     }
+
+
+# Homework review labels on the SM-2 0-5 scale. "needs_more_detail" is
+# partial credit (3), not a pass: it moves mastery a little and is not
+# counted as a successful recall.
+HOMEWORK_QUALITY = {
+    "strong_beta_review": 4,
+    "needs_more_detail": 3,
+    "incomplete": 1,
+}
+
+
+def slugify_concept(text: str) -> str:
+    """Stable concept id from free-text topic: "SQL JOINs!" -> "sql_joins"."""
+
+    cleaned = "".join(char if char.isalnum() else " " for char in str(text or "").lower())
+    return "_".join(cleaned.split())[:120] or "general"
+
+
+def homework_concept(topic: str) -> tuple[str, str]:
+    """Map a homework topic to (concept_id, domain).
+
+    Uses the knowledge graph when the topic matches a registered concept,
+    so evidence lands on the same id the graph and learner model use;
+    otherwise a slug of the topic under the "general" domain.
+    """
+
+    concept_id = slugify_concept(topic)
+
+    try:
+        from knowledge_graph import get_concept
+
+        concept = get_concept(concept_id)
+        if concept:
+            return concept.concept_id, concept.domain
+    except Exception:
+        pass
+
+    return concept_id, "general"
 
 
 @app.post("/api/session/close")

@@ -13,7 +13,13 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
-from growth_engine import GrowthStage, domain_summary, get_concept_state, record_evidence  # noqa: E402
+from growth_engine import (  # noqa: E402
+    GrowthStage,
+    domain_summary,
+    get_concept_state,
+    realm_summary,
+    record_evidence,
+)
 
 
 def main():
@@ -74,6 +80,33 @@ def main():
         assert "databases" in summary
         assert summary["databases"]["concept_count"] == 1
         assert "electronics" not in summary
+
+        # Retention must rise as the learner keeps answering correctly
+        # (longer earned review gaps), not fall.
+        retentions = []
+        for _ in range(4):
+            retentions.append(
+                record_evidence(user_id, "recursion", "Recursion", "programming", correct=True, db_path=db_path).retention_score
+            )
+        assert retentions == sorted(retentions) and retentions[-1] >= 0.5, retentions
+
+        # A miss resets retention.
+        miss = record_evidence(user_id, "recursion", "Recursion", "programming", correct=False, db_path=db_path)
+        assert miss.retention_score == 0.0
+
+        # Partial credit (quality 3) gains less than a solid answer and is
+        # not counted as a successful recall.
+        partial = record_evidence(user_id, "loops", "Loops", "programming", correct=True, quality=3, db_path=db_path)
+        solid = record_evidence(user_id, "lists", "Lists", "programming", correct=True, quality=4, db_path=db_path)
+        assert 0 < partial.mastery_score < solid.mastery_score
+        assert partial.successful_recalls == 0 and solid.successful_recalls == 1
+
+        # Realm summary: real numbers for the realms that have them.
+        realms = realm_summary(user_id, db_path=db_path)
+        assert realms["homework"]["concept_count"] == 4
+        assert realms["weak"]["value"] >= 1
+        assert "quick" not in realms and "challenge" not in realms
+        assert realm_summary("nobody@example.local", db_path=db_path) == {}
 
         print("growth engine smoke test passed")
     finally:

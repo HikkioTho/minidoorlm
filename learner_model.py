@@ -219,19 +219,33 @@ def list_misconceptions(
     return [_row_to_misconception(row) for row in rows]
 
 
-def resolve_misconception(misconception_id: int, resolution_note: str = "", db_path: Path = DEFAULT_DB_PATH) -> None:
+def resolve_misconception(
+    misconception_id: int,
+    user_id: str,
+    resolution_note: str = "",
+    db_path: Path = DEFAULT_DB_PATH,
+) -> bool:
+    """Mark one of this learner's active misconceptions resolved.
+
+    Scoped to ``user_id`` so one learner can never resolve another's.
+    Returns False when no active misconception with that id belongs to them.
+    """
+
     ensure_schema(db_path)
+    clean_user_id = str(user_id or "").strip() or "unknown_user"
 
     with connect(db_path) as connection:
-        connection.execute(
+        cursor = connection.execute(
             """
             UPDATE misconceptions
             SET status = 'resolved', resolved_at = CURRENT_TIMESTAMP, resolution_note = ?
-            WHERE id = ?;
+            WHERE id = ? AND user_id = ? AND status = 'active';
             """,
-            (resolution_note, misconception_id),
+            (resolution_note, misconception_id, clean_user_id),
         )
         connection.commit()
+
+    return cursor.rowcount > 0
 
 
 def has_active_misconception(user_id: str, concept_id: str, db_path: Path = DEFAULT_DB_PATH) -> bool:

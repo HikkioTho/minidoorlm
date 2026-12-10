@@ -102,6 +102,29 @@ CREATE_GROWTH_INDEX_SQL = [
 ]
 
 
+MASTERY_DELTA_SOLID = 0.15
+MASTERY_DELTA_PARTIAL = 0.05
+MASTERY_DELTA_MISS = -0.10
+
+# A review gap this long (in days) counts as fully retained. SM-2 gaps grow
+# 1 -> 6 -> ~15 -> ~38 days with steady correct answers, so retention rises
+# 0.05 -> 0.29 -> 0.71 -> 1.0 instead of falling as the learner improves.
+RETENTION_FULL_INTERVAL_DAYS = 21
+
+
+def retention_from_interval(interval_days: int, recalled: bool) -> float:
+    """Retention strength from the SM-2 review gap: a longer gap the learner
+    has earned means stronger memory. A miss resets it to zero."""
+
+    if not recalled:
+        return 0.0
+    return round(max(0.0, min(1.0, interval_days / RETENTION_FULL_INTERVAL_DAYS)), 3)
+
+
+def _clamp_quality(value: int) -> int:
+    return max(0, min(5, int(value)))
+
+
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -213,9 +236,14 @@ def record_evidence(
     evidence_type: str = "response",
     note: str = "",
     confidence: Optional[float] = None,
+    quality: Optional[int] = None,
     db_path: Path = DEFAULT_DB_PATH,
 ) -> ConceptState:
     """Record one piece of real learning evidence and update growth state.
+
+    ``quality`` (SM-2 scale 0-5) overrides ``correct`` when given: 4-5 is a
+    solid answer, 3 is partial credit (small mastery gain, not counted as a
+    successful recall), 0-2 is a miss.
 
     This is deliberately the ONLY way growth state changes. There is no
     manual XP grant anywhere in OpenDoor — handoff section 10 is explicit
@@ -259,22 +287,23 @@ def record_evidence(
         if confidence is not None:
             confidence_score = max(0.0, min(1.0, float(confidence)))
 
-        # Heuristic quality score on the SM-2 0-5 scale. OpenDoor does not
-        # yet collect a graded 0-5 self-rating from the learner (that would
-        # come from a real LearningBlock/CHECK step), so a correct/incorrect
-        # evidence signal is mapped onto the scale conservatively.
-        quality_score = 4 if correct else 1
+        # Quality on the SM-2 0-5 scale. Callers that grade the response
+        # (homework review) pass it directly, so partial answers (3) are
+        # not counted the same as solid ones (4+). Callers with only a
+        # right/wrong signal get it mapped conservatively.
+        quality_score = _clamp_quality(quality) if quality is not None else (4 if correct else 1)
+        solid = quality_score >= 4
+        partial = quality_score == 3
         retention_result = RetentionEngine.calculate_next_review(retention_state, quality_score)
 
-        mastery_delta = 0.15 if correct else -0.10
+        mastery_delta = MASTERY_DELTA_SOLID if solid else MASTERY_DELTA_PARTIAL if partial else MASTERY_DELTA_MISS
         mastery = max(0.0, min(1.0, mastery + mastery_delta))
-        retention_score = max(0.0, min(1.0, 1.0 - (retention_result["interval_days"] / 60.0)))
-        retention_score = max(retention_score, 0.05 if correct else 0.0)
+        retention_score = retention_from_interval(retention_result["interval_days"], recalled=quality_score >= 3)
 
         if application:
-            application_score = max(0.0, min(1.0, application_score + (0.25 if correct else 0.0)))
+            application_score = max(0.0, min(1.0, application_score + (0.25 if solid else 0.0)))
 
-        if correct:
+        if solid:
             successful_recalls += 1
 
         review_count += 1
@@ -391,6 +420,54 @@ def domain_summary(user_id: str, db_path: Path = DEFAULT_DB_PATH) -> Dict[str, D
             "average_application": round(avg_application, 3),
             "concept_count": count,
             "dominant_stage": dominant_stage,
+        }
+
+    return summary
+
+
+def realm_summary(user_id: str, db_path: Path = DEFAULT_DB_PATH) -> Dict[str, Dict[str, Any]]:
+    """Per-realm status for the Yggdrasil tree, computed from real evidence.
+
+    The tree's realms are app areas (study, weak spots, achievements,
+    homework), not subject domains, so each one gets the number that
+    actually belongs to it. A realm with nothing real to show is left out,
+    and the frontend falls back to its static label.
+    """
+
+    states = list_growth_state(user_id, db_path)
+    if not states:
+        return {}
+
+    now = utc_now()
+    count = len(states)
+    average_mastery = sum(state.mastery_score for state in states) / count
+    weak = [state for state in states if state.mastery_score < 0.5]
+    due = [state for state in states if state.next_review_at and state.next_review_at <= now]
+    grown = [state for state in states if state.stage in {GrowthStage.FLOWER, GrowthStage.FRUIT}]
+
+    summary: Dict[str, Dict[str, Any]] = {
+        "homework": {
+            "label": f"{round(average_mastery * 100)}% mastery",
+            "value": round(average_mastery, 3),
+            "concept_count": count,
+        },
+        "study": {
+            "label": f"{len(due)} due for review" if due else "Nothing due",
+            "value": len(due),
+            "concept_count": count,
+        },
+        "weak": {
+            "label": f"{len(weak)} weak spot{'s' if len(weak) != 1 else ''}" if weak else "No weak spots",
+            "value": len(weak),
+            "concept_count": count,
+        },
+    }
+
+    if grown:
+        summary["achievements"] = {
+            "label": f"{len(grown)} in flower",
+            "value": len(grown),
+            "concept_count": count,
         }
 
     return summary

@@ -38,7 +38,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, List
 
-from beta_config import get_beta_config
+from beta_config import get_beta_config, safe_display_path
 from ingest_sources import build_chunks
 from learning_object_schema import LearningObject
 from learning_object_store import DEFAULT_LEARNING_DB, LearningObjectStore
@@ -92,6 +92,58 @@ def parse_args():
 
 def normalize_block(block: str) -> str:
     return " ".join(block.split()).lower()
+
+
+def prompt_key(block: str) -> str:
+    """The learner prompt an example answers ("User: Teach me X."),
+    normalized, so two different lessons for the same prompt are seen as
+    duplicates rather than conflicting training targets."""
+
+    for line in block.splitlines():
+        if line.strip().lower().startswith("user:"):
+            return " ".join(line.split(":", 1)[1].lower().rstrip(" .!?").split())
+    return normalize_block(block)
+
+
+def dedupe_by_prompt(examples: List[str]) -> List[str]:
+    """One example per prompt. Keeps the fullest version (most text), in
+    the position the prompt first appeared, so the order stays stable."""
+
+    chosen: Dict[str, str] = {}
+    order: List[str] = []
+
+    for example in examples:
+        key = prompt_key(example)
+        if key not in chosen:
+            order.append(key)
+            chosen[key] = example
+        elif len(normalize_block(example)) > len(normalize_block(chosen[key])):
+            chosen[key] = example
+
+    return [chosen[key] for key in order]
+
+
+def in_pack_reference_problems(store: LearningObjectStore) -> List[str]:
+    """Prerequisites/unlocks are free-text topic names by convention, but a
+    reference that names another object's topic should use that object's
+    id, so the two can be linked. Returns one message per mismatch."""
+
+    objects = []
+    for object_type in CONTENT_OBJECT_TYPES:
+        objects.extend(store.list_by_type(object_type, limit=2000))
+
+    ids = {item.id for item in objects}
+    by_slug = {"_".join(item.topic.lower().split()): item.id for item in objects if item.topic}
+    problems = []
+
+    for item in objects:
+        for field_name in ("prerequisites", "unlocks"):
+            for reference in getattr(item, field_name, []) or []:
+                slug = "_".join(str(reference).lower().split())
+                if reference not in ids and slug in by_slug and by_slug[slug] != item.id:
+                    problems.append(f"{item.id}.{field_name}: {reference!r} should be {by_slug[slug]!r}")
+
+    return problems
 
 
 def parse_examples(text: str) -> List[str]:
@@ -181,7 +233,11 @@ def run(args) -> Dict[str, object]:
     KNOWLEDGE_CHUNKS_OUT.parent.mkdir(parents=True, exist_ok=True)
     KNOWLEDGE_CHUNKS_OUT.write_text(
         json.dumps(
-            {"chunk_count": len(chunks), "chunks": [asdict(chunk) for chunk in chunks]},
+            {
+                "chunk_count": len(chunks),
+                "source_dir": safe_display_path(config.public_source_dir),
+                "chunks": [asdict(chunk) for chunk in chunks],
+            },
             indent=2,
         ),
         encoding="utf-8",
@@ -191,18 +247,15 @@ def run(args) -> Dict[str, object]:
     #    and merge with the existing hand-written dataset, de-duplicating.
     base_text = args.base_dataset.read_text(encoding="utf-8") if args.base_dataset.exists() else ""
     existing_examples = parse_examples(base_text)
-    seen = {normalize_block(example) for example in existing_examples}
-
     generated_examples = collect_new_examples(store)
-    added_examples = []
 
-    for example in generated_examples:
-        key = normalize_block(example)
-        if key not in seen:
-            seen.add(key)
-            added_examples.append(example)
-
-    merged_examples = existing_examples + added_examples
+    # One example per learner prompt: the base set and the generated set
+    # both repeat prompts with different lessons, which would train two
+    # conflicting answers to the same question.
+    merged_examples = dedupe_by_prompt(existing_examples + generated_examples)
+    existing_kept = dedupe_by_prompt(existing_examples)
+    added_examples = [example for example in merged_examples if example not in existing_examples]
+    reference_problems = in_pack_reference_problems(store)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n\n".join(merged_examples) + "\n", encoding="utf-8")
 
@@ -212,6 +265,9 @@ def run(args) -> Dict[str, object]:
         "learning_objects_total": total_objects,
         "source_chunks": len(chunks),
         "existing_examples": len(existing_examples),
+        "duplicate_prompts_removed": len(existing_examples) + len(generated_examples) - len(merged_examples),
+        "base_duplicates": len(existing_examples) - len(existing_kept),
+        "in_pack_reference_problems": reference_problems,
         "new_examples_added": len(added_examples),
         "total_examples": len(merged_examples),
         "output_dataset": str(args.out),
@@ -228,6 +284,11 @@ def main() -> int:
     print("-------------------------------------")
     for key, value in report.items():
         print(f"{key}: {value}")
+
+    if report["in_pack_reference_problems"] and args.strict:
+        print("")
+        print("Strict mode: fix the references above so linked objects use each other's ids.")
+        return 1
 
     if report["new_examples_added"] == 0:
         print("")
