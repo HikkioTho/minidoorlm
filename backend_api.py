@@ -15,6 +15,12 @@ from conversation_dataset_loader import (
     format_conversation_context,
     retrieve_conversation_context,
 )
+from learning_guard import check_text_safety, check_topic_request
+from session_memory import (
+    build_resume_message,
+    load_latest_snapshot_for_user,
+    save_session_snapshot_for_user,
+)
 from security.app_security import (
     apply_security_headers,
     enforce_api_key,
@@ -92,6 +98,63 @@ class FeedbackRequest(BaseModel):
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
 
+class SessionCloseRequest(BaseModel):
+    user_email: Optional[str] = None
+    active_topic: str = ""
+    last_summary: str = ""
+    weak_spots: list[str] = Field(default_factory=list)
+    strong_spots: list[str] = Field(default_factory=list)
+    recent_events: list[str] = Field(default_factory=list)
+    next_best_action: str = ""
+
+
+class DeleteRequestRequest(BaseModel):
+    user_email: Optional[str] = None
+    reason: str = ""
+
+
+class ConceptRequest(BaseModel):
+    concept_id: str
+    display_name: str = ""
+    domain: str = "general"
+    subdomain: str = ""
+    concept_type: str = "conceptual"
+    risk_level: str = "none"
+    description: str = ""
+
+
+class ConceptRelationRequest(BaseModel):
+    from_concept_id: str
+    to_concept_id: str
+    relationship_type: str
+    strength: float = 1.0
+
+
+class MisconceptionRequest(BaseModel):
+    user_email: Optional[str] = None
+    concept_id: str
+    description: str
+    source_event_id: Optional[int] = None
+
+
+class MisconceptionResolveRequest(BaseModel):
+    resolution_note: str = ""
+
+
+def safety_block(decision) -> Dict[str, Any]:
+    return {
+        "status": "blocked",
+        "title": "OpenDoor safety check",
+        "answer": (
+            "OpenDoor could not process that request during the friends beta. "
+            + decision.reason
+        ),
+        "risk_level": decision.risk_level,
+        "next_actions": ["Rephrase the request", "Ask something else"],
+        "source_note": "Blocked by learning_guard before reaching the model.",
+    }
+
+
 def to_dict(value: Any) -> Any:
     if value is None:
         return None
@@ -157,20 +220,196 @@ def health() -> Dict[str, Any]:
 @app.get("/api/home")
 def home_state(user_email: str = "local_beta_user@example.local") -> Dict[str, Any]:
     safe_user_email = normalize_user_email(user_email)
+    snapshot = load_latest_snapshot_for_user(safe_user_email)
+    resume_message = build_resume_message(snapshot)
+
     return {
         "brand": "OpenDoor",
         "tagline": "Open the door. Find your house.",
         "user_email": safe_user_email,
-        "profile_status": "local beta profile",
+        "profile_status": "Returning learner" if snapshot else "New learner",
         "current_realm": "Midgard",
         "privacy_note": "Profiles are owner/admin scoped. Runtime data is not committed.",
         "next_action": "Ask a quick question, build a lesson, or open a branch.",
+        "has_previous_session": snapshot is not None,
+        "resume_message": resume_message,
+        "last_active_topic": snapshot.active_topic if snapshot else "",
+        "last_updated_at": snapshot.updated_at if snapshot else "",
     }
 
 
 @app.get("/api/conversation-datasets")
 def conversation_datasets() -> Dict[str, Any]:
     return conversation_dataset_status()
+
+
+@app.get("/api/growth/state")
+def growth_state(user_email: str = "local_beta_user@example.local") -> Dict[str, Any]:
+    """Real per-domain mastery for this learner, for the Yggdrasil tree.
+
+    Honest status: only homework review currently records evidence here
+    (see /api/homework-review), so a learner who has only used quick
+    answers or lessons will show no domains yet. That is intentional —
+    an empty tree is more honest than a decorative one.
+    """
+
+    safe_user_email = normalize_user_email(user_email)
+
+    try:
+        from growth_engine import domain_summary
+
+        domains = domain_summary(safe_user_email)
+        return {
+            "ok": True,
+            "user_email": safe_user_email,
+            "domains": domains,
+            "has_growth_data": bool(domains),
+        }
+    except Exception as error:
+        return {
+            "ok": False,
+            "user_email": safe_user_email,
+            "domains": {},
+            "has_growth_data": False,
+            "error": str(error),
+        }
+
+
+@app.post("/api/concepts")
+def register_concept(payload: ConceptRequest) -> Dict[str, Any]:
+    """Register or update a concept in the knowledge graph.
+
+    No subject list is hard-coded (handoff/teaching-spec principle 5) --
+    any domain string is accepted. concept_type and risk_level are the
+    only vocabularies that are validated, since those drive real
+    branching elsewhere.
+    """
+
+    concept_id = validate_text_field("concept id", payload.concept_id, max_chars=200)
+
+    try:
+        from knowledge_graph import upsert_concept
+
+        concept = upsert_concept(
+            concept_id=concept_id,
+            display_name=payload.display_name or concept_id,
+            domain=payload.domain or "general",
+            subdomain=payload.subdomain,
+            concept_type=payload.concept_type,
+            risk_level=payload.risk_level,
+            description=payload.description,
+        )
+        return {"ok": True, "concept": to_dict(concept)}
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.post("/api/concepts/relate")
+def relate_concepts(payload: ConceptRelationRequest) -> Dict[str, Any]:
+    from_concept_id = validate_text_field("from concept id", payload.from_concept_id, max_chars=200)
+    to_concept_id = validate_text_field("to concept id", payload.to_concept_id, max_chars=200)
+
+    try:
+        from knowledge_graph import add_relationship
+
+        relationship = add_relationship(
+            from_concept_id=from_concept_id,
+            to_concept_id=to_concept_id,
+            relationship_type=payload.relationship_type,
+            strength=payload.strength,
+        )
+        return {"ok": True, "relationship": to_dict(relationship)}
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/api/concepts/{concept_id}/prerequisites")
+def concept_prerequisites(concept_id: str) -> Dict[str, Any]:
+    from knowledge_graph import get_prerequisites
+
+    chain = get_prerequisites(concept_id)
+    return {"ok": True, "concept_id": concept_id, "prerequisites": chain}
+
+
+@app.get("/api/learner/state")
+def learner_state(
+    user_email: str = "local_beta_user@example.local",
+    concept_id: str = "",
+) -> Dict[str, Any]:
+    """The combined mastery + confidence + misconception view a teaching
+    prompt should read before deciding how to respond (see
+    learner_model.get_learner_state)."""
+
+    safe_user_email = normalize_user_email(user_email)
+    clean_concept_id = validate_text_field("concept id", concept_id, max_chars=200)
+
+    if not clean_concept_id:
+        return {"ok": False, "error": "concept_id is required."}
+
+    from learner_model import get_learner_state
+
+    return {"ok": True, **get_learner_state(safe_user_email, clean_concept_id)}
+
+
+@app.get("/api/learner/diagnose")
+def learner_diagnose(
+    user_email: str = "local_beta_user@example.local",
+    concept_id: str = "",
+) -> Dict[str, Any]:
+    """Principle 7: find the smallest broken prerequisite link for a
+    concept the learner is stuck on, instead of restarting the topic."""
+
+    safe_user_email = normalize_user_email(user_email)
+    clean_concept_id = validate_text_field("concept id", concept_id, max_chars=200)
+
+    if not clean_concept_id:
+        return {"ok": False, "error": "concept_id is required."}
+
+    from learner_model import diagnose_gap
+
+    diagnosis = diagnose_gap(safe_user_email, clean_concept_id)
+    return {"ok": True, "concept_id": clean_concept_id, "diagnosis": diagnosis}
+
+
+@app.post("/api/misconceptions")
+def record_misconception_endpoint(payload: MisconceptionRequest) -> Dict[str, Any]:
+    user_email = normalize_user_email(payload.user_email)
+    concept_id = validate_text_field("concept id", payload.concept_id, max_chars=200)
+    description = validate_text_field(
+        "description", payload.description, max_chars=SECURITY_CONFIG.max_text_chars
+    )
+
+    from learner_model import record_misconception
+
+    misconception = record_misconception(
+        user_id=user_email,
+        concept_id=concept_id,
+        description=description,
+        source_event_id=payload.source_event_id,
+    )
+    return {"ok": True, "misconception": to_dict(misconception)}
+
+
+@app.get("/api/misconceptions")
+def list_misconceptions_endpoint(
+    user_email: str = "local_beta_user@example.local",
+    concept_id: Optional[str] = None,
+    status: str = "active",
+) -> Dict[str, Any]:
+    safe_user_email = normalize_user_email(user_email)
+
+    from learner_model import list_misconceptions
+
+    misconceptions = list_misconceptions(safe_user_email, concept_id, status=status)
+    return {"ok": True, "misconceptions": [to_dict(item) for item in misconceptions]}
+
+
+@app.post("/api/misconceptions/{misconception_id}/resolve")
+def resolve_misconception_endpoint(misconception_id: int, payload: MisconceptionResolveRequest) -> Dict[str, Any]:
+    from learner_model import resolve_misconception
+
+    resolve_misconception(misconception_id, resolution_note=payload.resolution_note)
+    return {"ok": True, "status": "resolved"}
 
 
 @app.post("/api/quick-answer")
@@ -196,6 +435,10 @@ def quick_answer(payload: QuickAnswerRequest) -> Dict[str, Any]:
             "next_actions": ["Ask quick answer", "Build lesson"],
             "source_note": "",
         }
+
+    safety_decision = check_text_safety(message)
+    if not safety_decision.allowed:
+        return safety_block(safety_decision)
 
     try:
         from quick_answer_engine import build_quick_answer, format_quick_answer
@@ -251,6 +494,10 @@ def build_lesson(payload: LessonRequest) -> Dict[str, Any]:
             "message": "Type a topic before building a lesson.",
         }
 
+    safety_decision = check_topic_request(topic, goal)
+    if not safety_decision.allowed:
+        return safety_block(safety_decision)
+
     try:
         from assignment_builder import build_assignment
         from student_profile import build_profile
@@ -301,12 +548,32 @@ def homework_review(payload: HomeworkReviewRequest) -> Dict[str, Any]:
         payload.response,
         max_chars=SECURITY_CONFIG.max_text_chars,
     )
-    normalize_user_email(payload.user_email)
+    user_email = normalize_user_email(payload.user_email)
+
+    safety_decision = check_text_safety(f"{topic}\n{response}")
+    if not safety_decision.allowed:
+        return safety_block(safety_decision)
 
     try:
         from homework_grader import format_homework_review, review_homework_response
 
         review = review_homework_response(topic=topic, response=response)
+
+        try:
+            from growth_engine import record_evidence
+
+            record_evidence(
+                user_id=user_email,
+                concept_id=topic,
+                concept_name=topic,
+                domain="homework",
+                correct=review.label in {"strong_beta_review", "needs_more_detail"},
+            )
+        except Exception:
+            # Growth tracking is best-effort: a storage problem here should
+            # never block returning the homework review itself.
+            pass
+
         return {
             "status": "reviewed",
             "review": to_dict(review),
@@ -356,4 +623,97 @@ def feedback(payload: FeedbackRequest) -> Dict[str, Any]:
         "ok": True,
         "status": "logged",
         "message": "Feedback captured for OpenDoor review.",
+    }
+
+
+@app.post("/api/session/close")
+def close_session(payload: SessionCloseRequest) -> Dict[str, Any]:
+    """Persist a compact memory packet for this user before a fresh session starts.
+
+    This is the FastAPI-path equivalent of the Streamlit
+    ``start_new_lightweight_session`` flow: it does not keep a transcript,
+    it stores the small summary described in handoff section 5 so
+    ``/api/home`` can resume the learner correctly next time.
+    """
+
+    user_email = normalize_user_email(payload.user_email)
+
+    active_topic = validate_text_field(
+        "active topic", payload.active_topic, max_chars=SECURITY_CONFIG.max_text_chars, required=False
+    )
+    last_summary = validate_text_field(
+        "last summary", payload.last_summary, max_chars=SECURITY_CONFIG.max_text_chars, required=False
+    )
+    next_best_action = validate_text_field(
+        "next best action", payload.next_best_action, max_chars=300, required=False
+    )
+
+    weak_spots = [
+        cleaned
+        for item in payload.weak_spots[:10]
+        if (cleaned := validate_text_field("weak spot", item, max_chars=200, required=False))
+    ]
+    strong_spots = [
+        cleaned
+        for item in payload.strong_spots[:10]
+        if (cleaned := validate_text_field("strong spot", item, max_chars=200, required=False))
+    ]
+    recent_events = [
+        cleaned
+        for item in payload.recent_events[:8]
+        if (cleaned := validate_text_field("recent event", item, max_chars=300, required=False))
+    ]
+
+    snapshot = save_session_snapshot_for_user(
+        user_email=user_email,
+        active_topic=active_topic,
+        last_summary=last_summary,
+        weak_spots=weak_spots,
+        strong_spots=strong_spots,
+        recent_events=recent_events,
+        next_best_action=next_best_action,
+    )
+
+    return {
+        "ok": True,
+        "status": "saved",
+        "session_id": snapshot.session_id,
+        "message": "Session snapshot saved. The next fresh session will resume from here.",
+    }
+
+
+@app.post("/api/privacy/delete-request")
+def privacy_delete_request(payload: DeleteRequestRequest) -> Dict[str, Any]:
+    """Record a data-deletion request for admin follow-up.
+
+    This does not perform an automated delete yet (there is no account
+    system to scope it to safely) — it logs an auditable request so an
+    admin can act on it by hand. Honest status: request intake only.
+    """
+
+    user_email = normalize_user_email(payload.user_email)
+    reason = validate_text_field("reason", payload.reason, max_chars=1000, required=False)
+
+    try:
+        from security.audit_log import write_audit_event
+
+        write_audit_event(
+            event_type="privacy:delete_request",
+            actor=user_email,
+            status="pending_admin_review",
+            message=reason or "No reason given.",
+            metadata={},
+        )
+    except Exception as error:
+        return {
+            "ok": False,
+            "status": "error",
+            "message": "Could not record the deletion request. Please try again or contact an admin directly.",
+            "error": str(error),
+        }
+
+    return {
+        "ok": True,
+        "status": "pending_admin_review",
+        "message": "Deletion request recorded. An admin will review and process it.",
     }

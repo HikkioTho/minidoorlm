@@ -17,9 +17,13 @@ import {
   API_OFFLINE_MESSAGE,
   askQuickAnswer,
   buildLesson,
+  closeSession,
   getApiHealth,
+  getGrowthState,
   getHomeState,
   hasConfiguredApiKey,
+  MOCK_MODE,
+  requestDataDeletion,
   reviewHomework,
   sendFeedback,
 } from "./api.js";
@@ -98,6 +102,16 @@ const branchPaths = {
   homework: "M 600 600 C 710 535, 825 475, 910 405",
   challenge: "M 600 620 C 720 625, 790 595, 828 516",
 };
+
+function realmStatusLabel(realm, growthState) {
+  const domain = growthState?.domains?.[realm.id];
+
+  if (domain && domain.concept_count > 0) {
+    return `${Math.round(domain.average_mastery * 100)}% mastery`;
+  }
+
+  return realm.short;
+}
 
 const navItems = [
   { id: "home", label: "Home", icon: Home },
@@ -231,6 +245,8 @@ function Sidebar({
         </div>
       </div>
 
+      <PreviewModeBadge />
+
       <label className="side-section">
         <span className="tiny-label">Current user</span>
         <input
@@ -304,6 +320,24 @@ function FriendBetaBanner() {
   );
 }
 
+function ResumeBanner({ homeState }) {
+  if (!homeState?.has_previous_session) return null;
+
+  return (
+    <motion.aside
+      className="resume-banner"
+      initial="hidden"
+      transition={{ duration: 0.3, ease: "easeOut" }}
+      variants={fadeUp}
+      viewport={sectionViewport}
+      whileInView="visible"
+    >
+      <strong>Welcome back</strong>
+      <span>{homeState.resume_message}</span>
+    </motion.aside>
+  );
+}
+
 function PageIntro() {
   return (
     <motion.section
@@ -320,7 +354,7 @@ function PageIntro() {
   );
 }
 
-function YggdrasilHero({ selectedRealmId, selectRealm }) {
+function YggdrasilHero({ selectedRealmId, selectRealm, growthState }) {
   return (
     <motion.section
       animate="visible"
@@ -330,24 +364,7 @@ function YggdrasilHero({ selectedRealmId, selectRealm }) {
       transition={{ duration: 0.42, ease: "easeOut" }}
       variants={fadeUp}
     >
-      <div className="space-layer" />
-      <div className="cosmic-ring" />
-      <div className="particle-orb" />
-
       <svg className="world-tree-svg" viewBox="0 0 1200 760" aria-hidden="true">
-        <defs>
-          <linearGradient id="livingTrunk" x1="0%" x2="100%" y1="0%" y2="100%">
-            <stop offset="0%" stopColor="#f5d8c4" />
-            <stop offset="45%" stopColor="#b083c4" />
-            <stop offset="100%" stopColor="#4b3175" />
-          </linearGradient>
-          <linearGradient id="rootGlow" x1="0%" x2="100%" y1="0%" y2="0%">
-            <stop offset="0%" stopColor="#5b4b6f" />
-            <stop offset="50%" stopColor="#dfc3c0" />
-            <stop offset="100%" stopColor="#7d58ff" />
-          </linearGradient>
-        </defs>
-
         <path className="root-path" d="M 600 655 C 480 682, 334 692, 160 722" />
         <path className="root-path" d="M 600 655 C 720 690, 880 690, 1060 724" />
         <path className="root-path" d="M 600 650 C 520 718, 400 738, 274 746" />
@@ -412,7 +429,7 @@ function YggdrasilHero({ selectedRealmId, selectRealm }) {
             <span>
               <small>{realm.realm}</small>
               <strong>{realm.title}</strong>
-              <em>{realm.short}</em>
+              <em>{realmStatusLabel(realm, growthState)}</em>
             </span>
           </motion.button>
         );
@@ -421,8 +438,9 @@ function YggdrasilHero({ selectedRealmId, selectRealm }) {
   );
 }
 
-function SelectedDoorPanel({ selectedRealm, selectRealm }) {
+function SelectedDoorPanel({ selectedRealm, selectRealm, growthState }) {
   const Icon = selectedRealm.icon;
+  const statusLabel = realmStatusLabel(selectedRealm, growthState);
 
   return (
     <AnimatePresence mode="wait">
@@ -445,7 +463,7 @@ function SelectedDoorPanel({ selectedRealm, selectRealm }) {
         </h2>
         <p>{selectedRealm.detail}</p>
         <div className="chips">
-          <span>{selectedRealm.short}</span>
+          <span>{statusLabel}</span>
           <span>Adaptive</span>
           <span>Recommended</span>
         </div>
@@ -472,7 +490,7 @@ function SelectedDoorPanel({ selectedRealm, selectRealm }) {
   );
 }
 
-function StartHere({ userEmail, selectedMode, setSelectedMode }) {
+function StartHere({ userEmail, selectedMode, setSelectedMode, onActivity }) {
   const [message, setMessage] = useState("");
   const [goal, setGoal] = useState("");
   const [level, setLevel] = useState("Beginner");
@@ -504,13 +522,22 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
     setResult(null);
 
     try {
+      let outcome;
+
       if (selectedMode === "lesson") {
-        setResult(await buildLesson(cleanMessage, level, goal, userEmail));
+        outcome = await buildLesson(cleanMessage, level, goal, userEmail);
       } else if (selectedMode === "homework") {
-        setResult(await reviewHomework(goal || cleanMessage, cleanMessage, userEmail));
+        outcome = await reviewHomework(goal || cleanMessage, cleanMessage, userEmail);
       } else {
-        setResult(await askQuickAnswer(cleanMessage, userEmail));
+        outcome = await askQuickAnswer(cleanMessage, userEmail);
       }
+
+      setResult(outcome);
+      onActivity?.({
+        topic: goal || cleanMessage,
+        mode: selectedMode,
+        result: outcome,
+      });
     } catch (error) {
       const actionLabel =
         selectedMode === "lesson"
@@ -715,20 +742,69 @@ function HomePage({
   selectedMode,
   setSelectedMode,
   userEmail,
+  homeState,
+  growthState,
+  onActivity,
 }) {
   return (
     <>
       <PageIntro />
       <FriendBetaBanner />
-      <YggdrasilHero selectedRealmId={selectedRealmId} selectRealm={selectRealm} />
-      <SelectedDoorPanel selectedRealm={selectedRealm} selectRealm={selectRealm} />
+      <ResumeBanner homeState={homeState} />
+      <YggdrasilHero selectedRealmId={selectedRealmId} selectRealm={selectRealm} growthState={growthState} />
+      <SelectedDoorPanel selectedRealm={selectedRealm} selectRealm={selectRealm} growthState={growthState} />
       <StartHere
         userEmail={userEmail}
         selectedMode={selectedMode}
         setSelectedMode={setSelectedMode}
+        onActivity={onActivity}
       />
       <ScrollSectionPreviews />
     </>
+  );
+}
+
+function PreviewModeBadge() {
+  if (!MOCK_MODE) return null;
+
+  return (
+    <div className="preview-mode-badge" role="status">
+      Design preview — illustrative data, not a live account
+    </div>
+  );
+}
+
+function DataDeletionRequest({ userEmail }) {
+  const [status, setStatus] = useState("idle");
+  const [message, setMessage] = useState("");
+
+  async function submitRequest() {
+    setStatus("sending");
+
+    try {
+      const response = await requestDataDeletion(userEmail, "Requested from the Profile page.");
+      setStatus("sent");
+      setMessage(response.message || "Deletion request recorded.");
+    } catch (error) {
+      setStatus("error");
+      setMessage(error?.userMessage || "Could not send the deletion request. Try again.");
+    }
+  }
+
+  return (
+    <div className="data-deletion-card">
+      <span className="tiny-label">Your data</span>
+      <p>Request deletion of your OpenDoor learner data. An admin reviews every request by hand during the friends beta.</p>
+      <button
+        className="secondary-button"
+        disabled={status === "sending" || status === "sent"}
+        onClick={submitRequest}
+        type="button"
+      >
+        {status === "sent" ? "Request sent" : status === "sending" ? "Sending..." : "Request data deletion"}
+      </button>
+      {message && <p className={status === "error" ? "error-note" : "source-note"}>{message}</p>}
+    </div>
   );
 }
 
@@ -748,6 +824,8 @@ export default function App() {
   const [selectedMode, setSelectedMode] = useState("quick");
   const [userEmail, setUserEmail] = useState("local_beta_user@example.local");
   const [homeState, setHomeState] = useState(null);
+  const [growthState, setGrowthState] = useState(null);
+  const [lastActivity, setLastActivity] = useState(null);
   const [apiStatus, setApiStatus] = useState(defaultApiStatus);
 
   const selectedRealm =
@@ -776,8 +854,13 @@ export default function App() {
         setHomeState({
           profile_status: "API offline",
           current_realm: "Midgard",
+          has_previous_session: false,
         });
       });
+
+    getGrowthState(userEmail)
+      .then(setGrowthState)
+      .catch(() => setGrowthState(null));
   }, [userEmail]);
 
   function selectRealm(realmId, openPage = false) {
@@ -795,8 +878,40 @@ export default function App() {
     setCurrentPage(pageId);
   }
 
-  function startNewSession() {
+  function recordActivity(activity) {
+    setLastActivity(activity);
+  }
+
+  function summarizeResult(result) {
+    if (!result) return "";
+    return result.answer || result.formatted || result.message || "";
+  }
+
+  function firstNextAction(result) {
+    if (!result || !Array.isArray(result.next_actions) || !result.next_actions.length) return "";
+    return result.next_actions[0];
+  }
+
+  async function startNewSession() {
+    if (lastActivity?.topic) {
+      try {
+        await closeSession(userEmail, {
+          activeTopic: lastActivity.topic,
+          lastSummary: summarizeResult(lastActivity.result),
+          nextBestAction: firstNextAction(lastActivity.result),
+          recentEvents: [`user (${lastActivity.mode}): ${lastActivity.topic}`],
+        });
+      } catch (error) {
+        // Best-effort: a learner should always be able to start a fresh
+        // session, even if the API is offline right now.
+      }
+    }
+
     sendFeedback("new_session_started", "React shell requested a new session.", null, userEmail).catch(() => {});
+
+    setLastActivity(null);
+    getHomeState(userEmail).then(setHomeState).catch(() => {});
+    getGrowthState(userEmail).then(setGrowthState).catch(() => {});
   }
 
   return (
@@ -823,6 +938,9 @@ export default function App() {
                 selectedMode={selectedMode}
                 setSelectedMode={setSelectedMode}
                 userEmail={userEmail}
+                homeState={homeState}
+                growthState={growthState}
+                onActivity={recordActivity}
               />
             </PageFrame>
           )}
@@ -830,7 +948,12 @@ export default function App() {
           {currentPage === "chat" && (
             <PageFrame pageId="chat">
               <PlaceholderPage title="Chat">
-                <StartHere userEmail={userEmail} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />
+                <StartHere
+                  userEmail={userEmail}
+                  selectedMode={selectedMode}
+                  setSelectedMode={setSelectedMode}
+                  onActivity={recordActivity}
+                />
               </PlaceholderPage>
             </PageFrame>
           )}
@@ -842,6 +965,7 @@ export default function App() {
                   Profile editor moves here next. Normal users will only see their own profile.
                   Admin views stay gated through the Python access helpers.
                 </p>
+                <DataDeletionRequest userEmail={userEmail} />
               </PlaceholderPage>
             </PageFrame>
           )}
@@ -849,7 +973,12 @@ export default function App() {
           {currentPage === "study" && (
             <PageFrame pageId="study">
               <PlaceholderPage title="Study Path">
-                <StartHere userEmail={userEmail} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />
+                <StartHere
+                  userEmail={userEmail}
+                  selectedMode={selectedMode}
+                  setSelectedMode={setSelectedMode}
+                  onActivity={recordActivity}
+                />
               </PlaceholderPage>
             </PageFrame>
           )}

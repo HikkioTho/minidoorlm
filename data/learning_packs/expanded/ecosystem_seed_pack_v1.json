@@ -1,0 +1,515 @@
+{
+  "learning_objects": [
+    {
+      "id": "mathematics.fractions.basics.concept_seed.v1",
+      "domain": "mathematics",
+      "category": "arithmetic",
+      "subcategory": "fractions",
+      "topic": "Fractions",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "A fraction represents a part of a whole, written as a numerator over a denominator. To add fractions, they must share a common denominator first.",
+      "prerequisites": [
+        "division",
+        "whole_numbers"
+      ],
+      "unlocks": [
+        "ratios",
+        "percentages"
+      ],
+      "misconceptions": [
+        "Adding numerators and denominators independently instead of finding a common denominator."
+      ],
+      "learning_questions": [
+        "Why can't you add 1/2 and 1/3 by just adding numerators and denominators?"
+      ],
+      "review_tags": [
+        "mathematics",
+        "fractions"
+      ],
+      "metadata": {
+        "analogy": "A fraction is like a slice of pizza: the denominator says how many slices the pizza was cut into, the numerator says how many slices you have."
+      },
+      "first_door": "Fractions",
+      "next_step": "Answer: Why can't you add 1/2 and 1/3 by just adding numerators and denominators?"
+    },
+    {
+      "id": "mathematics.ratios.basics.concept_seed.v1",
+      "domain": "mathematics",
+      "category": "arithmetic",
+      "subcategory": "ratios",
+      "topic": "Ratios",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "A ratio compares two quantities, showing how much of one thing there is compared to another. Ratios can be simplified the same way fractions can.",
+      "prerequisites": [
+        "mathematics.fractions.basics.concept_seed.v1"
+      ],
+      "unlocks": [
+        "proportional_reasoning"
+      ],
+      "misconceptions": [
+        "Treating a ratio like a fixed amount instead of a relationship that scales."
+      ],
+      "learning_questions": [
+        "If a recipe ratio is 2:1 flour to sugar, how much sugar do you need for 6 cups of flour?"
+      ],
+      "review_tags": [
+        "mathematics",
+        "ratios"
+      ],
+      "metadata": {
+        "analogy": "A ratio is like a recipe: 2:1 flour to sugar stays 2:1 whether you're baking one cookie or a hundred."
+      },
+      "first_door": "Ratios",
+      "next_step": "Answer: If a recipe ratio is 2:1 flour to sugar, how much sugar do you need for 6 cups of flour?"
+    },
+    {
+      "id": "mathematics.proportional_reasoning.concept_seed.v1",
+      "domain": "mathematics",
+      "category": "arithmetic",
+      "subcategory": "proportions",
+      "topic": "Proportional Reasoning",
+      "object_type": "concept_seed",
+      "difficulty": "beginner_plus",
+      "content": "Proportional reasoning means recognizing when two ratios are equal and using that relationship to solve for an unknown quantity.",
+      "prerequisites": [
+        "mathematics.ratios.basics.concept_seed.v1"
+      ],
+      "misconceptions": [
+        "Assuming a relationship is proportional (doubling one doubles the other) when it is actually additive or fixed."
+      ],
+      "learning_questions": [
+        "If 3 workers paint 2 rooms in a day, how many rooms can 9 workers paint in a day, assuming the same rate?"
+      ],
+      "review_tags": [
+        "mathematics",
+        "proportions"
+      ],
+      "first_door": "Proportional Reasoning",
+      "next_step": "Answer: If 3 workers paint 2 rooms in a day, how many rooms can 9 workers paint in a day, assuming the same rate?"
+    },
+    {
+      "id": "mathematics.pythagorean_theorem.concept_seed.v1",
+      "domain": "mathematics",
+      "category": "geometry",
+      "subcategory": "triangles",
+      "topic": "Pythagorean Theorem",
+      "object_type": "concept_seed",
+      "difficulty": "beginner_plus",
+      "content": "In a right triangle, the square of the hypotenuse equals the sum of the squares of the other two sides: a squared plus b squared equals c squared.",
+      "prerequisites": [
+        "mathematics.fractions.basics.concept_seed.v1"
+      ],
+      "misconceptions": [
+        "Applying the theorem to triangles that are not right triangles."
+      ],
+      "learning_questions": [
+        "A right triangle has legs of 3 and 4. What is the length of the hypotenuse?"
+      ],
+      "review_tags": [
+        "mathematics",
+        "geometry"
+      ],
+      "metadata": {
+        "analogy": "The hypotenuse is like the direct diagonal shortcut across a rectangular field instead of walking the two edges."
+      },
+      "first_door": "Pythagorean Theorem",
+      "next_step": "Answer: A right triangle has legs of 3 and 4. What is the length of the hypotenuse?"
+    },
+    {
+      "id": "mathematics.prime_numbers.concept_seed.v1",
+      "domain": "mathematics",
+      "category": "number_theory",
+      "subcategory": "primes",
+      "topic": "Prime Numbers",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "A prime number is a whole number greater than 1 that has no divisors other than 1 and itself. 2, 3, 5, 7, and 11 are the first few primes.",
+      "misconceptions": [
+        "Believing 1 is a prime number.",
+        "Believing all odd numbers are prime."
+      ],
+      "learning_questions": [
+        "Is 9 a prime number? Why or why not?"
+      ],
+      "review_tags": [
+        "mathematics",
+        "number_theory"
+      ],
+      "first_door": "Prime Numbers",
+      "next_step": "Answer: Is 9 a prime number? Why or why not?"
+    },
+    {
+      "id": "mathematics.standard_deviation.concept_seed.v1",
+      "domain": "mathematics",
+      "category": "statistics",
+      "subcategory": "spread",
+      "topic": "Standard Deviation",
+      "object_type": "concept_seed",
+      "difficulty": "intermediate",
+      "content": "Standard deviation measures how spread out a set of numbers is from the average. A small standard deviation means values cluster close to the mean; a large one means they are spread widely.",
+      "prerequisites": [
+        "mean_average"
+      ],
+      "misconceptions": [
+        "Assuming two datasets with the same mean must be similarly distributed."
+      ],
+      "learning_questions": [
+        "Two classes have the same average test score, but one has a much higher standard deviation. What does that tell you?"
+      ],
+      "review_tags": [
+        "mathematics",
+        "statistics"
+      ],
+      "first_door": "Standard Deviation",
+      "next_step": "Answer: Two classes have the same average test score, but one has a much higher standard deviation. What does that tell you?"
+    },
+    {
+      "id": "biology.photosynthesis.concept_seed.v1",
+      "domain": "biology",
+      "category": "plant_biology",
+      "subcategory": "energy",
+      "topic": "Photosynthesis",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "Photosynthesis is the process plants use to convert light energy, water, and carbon dioxide into glucose and oxygen.",
+      "unlocks": [
+        "cellular_respiration"
+      ],
+      "misconceptions": [
+        "Thinking plants get most of their mass from soil rather than from air and water."
+      ],
+      "learning_questions": [
+        "What are the three main inputs a plant needs for photosynthesis?"
+      ],
+      "review_tags": [
+        "biology",
+        "plants"
+      ],
+      "metadata": {
+        "analogy": "Photosynthesis is like a solar-powered kitchen: sunlight is the power source, and the plant cooks sugar from water and air."
+      },
+      "first_door": "Photosynthesis",
+      "next_step": "Answer: What are the three main inputs a plant needs for photosynthesis?"
+    },
+    {
+      "id": "biology.cellular_respiration.concept_seed.v1",
+      "domain": "biology",
+      "category": "cell_biology",
+      "subcategory": "energy",
+      "topic": "Cellular Respiration",
+      "object_type": "concept_seed",
+      "difficulty": "beginner_plus",
+      "content": "Cellular respiration is the process cells use to break down glucose with oxygen to release usable energy, producing carbon dioxide and water as byproducts.",
+      "prerequisites": [
+        "biology.photosynthesis.concept_seed.v1"
+      ],
+      "misconceptions": [
+        "Thinking respiration only happens in lungs rather than in every cell."
+      ],
+      "learning_questions": [
+        "Why is cellular respiration often described as the reverse of photosynthesis?"
+      ],
+      "review_tags": [
+        "biology",
+        "cells"
+      ],
+      "first_door": "Cellular Respiration",
+      "next_step": "Answer: Why is cellular respiration often described as the reverse of photosynthesis?"
+    },
+    {
+      "id": "biology.dna_replication.concept_seed.v1",
+      "domain": "biology",
+      "category": "genetics",
+      "subcategory": "dna",
+      "topic": "DNA Replication",
+      "object_type": "concept_seed",
+      "difficulty": "intermediate",
+      "content": "DNA replication is the process of copying a DNA molecule before cell division, so each new cell receives a complete set of genetic instructions.",
+      "misconceptions": [
+        "Thinking DNA is copied as one continuous strand rather than in two complementary strands."
+      ],
+      "learning_questions": [
+        "Why does a cell need to replicate its DNA before it divides?"
+      ],
+      "review_tags": [
+        "biology",
+        "genetics"
+      ],
+      "first_door": "DNA Replication",
+      "next_step": "Answer: Why does a cell need to replicate its DNA before it divides?"
+    },
+    {
+      "id": "physics.newtons_second_law.concept_seed.v1",
+      "domain": "physics",
+      "category": "mechanics",
+      "subcategory": "forces",
+      "topic": "Newton's Second Law",
+      "object_type": "concept_seed",
+      "difficulty": "beginner_plus",
+      "content": "Newton's second law states that force equals mass times acceleration. A larger force produces more acceleration, and a larger mass resists acceleration more.",
+      "prerequisites": [
+        "mass",
+        "acceleration"
+      ],
+      "misconceptions": [
+        "Confusing mass with weight.",
+        "Thinking a constant force produces constant velocity instead of constant acceleration."
+      ],
+      "learning_questions": [
+        "If you push two carts with the same force but one is twice as heavy, which one accelerates faster?"
+      ],
+      "review_tags": [
+        "physics",
+        "mechanics"
+      ],
+      "metadata": {
+        "analogy": "Force is like a push on a shopping cart: a heavier cart needs more push to speed up at the same rate."
+      },
+      "first_door": "Newton's Second Law",
+      "next_step": "Answer: If you push two carts with the same force but one is twice as heavy, which one accelerates faster?"
+    },
+    {
+      "id": "chemistry.water_cycle.concept_seed.v1",
+      "domain": "earth_science",
+      "category": "hydrology",
+      "subcategory": "water",
+      "topic": "The Water Cycle",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "The water cycle describes water moving between the atmosphere, land, and oceans through evaporation, condensation, precipitation, and collection.",
+      "misconceptions": [
+        "Thinking water is created or destroyed rather than continuously recycled."
+      ],
+      "learning_questions": [
+        "What causes water vapor in clouds to fall back to earth as rain?"
+      ],
+      "review_tags": [
+        "earth_science",
+        "water"
+      ],
+      "first_door": "The Water Cycle",
+      "next_step": "Answer: What causes water vapor in clouds to fall back to earth as rain?"
+    },
+    {
+      "id": "economics.supply_and_demand.concept_seed.v1",
+      "domain": "economics",
+      "category": "markets",
+      "subcategory": "pricing",
+      "topic": "Supply and Demand",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "Supply and demand describes how price is set by the balance between how much of something producers offer and how much consumers want to buy.",
+      "misconceptions": [
+        "Thinking price is set only by cost to produce, ignoring demand."
+      ],
+      "learning_questions": [
+        "If demand for a product rises while supply stays the same, what typically happens to price?"
+      ],
+      "review_tags": [
+        "economics",
+        "markets"
+      ],
+      "first_door": "Supply and Demand",
+      "next_step": "Answer: If demand for a product rises while supply stays the same, what typically happens to price?"
+    },
+    {
+      "id": "economics.compound_interest.concept_seed.v1",
+      "domain": "economics",
+      "category": "personal_finance",
+      "subcategory": "interest",
+      "topic": "Compound Interest",
+      "object_type": "concept_seed",
+      "difficulty": "beginner_plus",
+      "content": "Compound interest is interest calculated on both the original amount and the interest already earned, so a balance grows faster over time than with simple interest.",
+      "prerequisites": [
+        "mathematics.ratios.basics.concept_seed.v1"
+      ],
+      "misconceptions": [
+        "Assuming compound interest grows at a constant amount per year rather than an accelerating amount."
+      ],
+      "learning_questions": [
+        "Why does money grow faster with compound interest than with simple interest over many years?"
+      ],
+      "review_tags": [
+        "economics",
+        "finance"
+      ],
+      "metadata": {
+        "analogy": "Compound interest is like a snowball rolling downhill: it picks up more snow (interest) as it grows, so it grows faster the longer it rolls."
+      },
+      "first_door": "Compound Interest",
+      "next_step": "Answer: Why does money grow faster with compound interest than with simple interest over many years?"
+    },
+    {
+      "id": "programming.variables.concept_seed.v1",
+      "domain": "programming",
+      "category": "fundamentals",
+      "subcategory": "basics",
+      "topic": "Variables in Programming",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "A variable is a named storage location that holds a value which can change while a program runs.",
+      "unlocks": [
+        "programming.recursion.concept_seed.v1"
+      ],
+      "misconceptions": [
+        "Thinking a variable's name affects what data it can hold."
+      ],
+      "learning_questions": [
+        "What is the difference between a variable's name and its value?"
+      ],
+      "review_tags": [
+        "programming",
+        "fundamentals"
+      ],
+      "metadata": {
+        "analogy": "A variable is like a labeled box: the label is the name, and you can swap what's inside the box without changing the label."
+      },
+      "first_door": "Variables in Programming",
+      "next_step": "Answer: What is the difference between a variable's name and its value?"
+    },
+    {
+      "id": "programming.recursion.concept_seed.v1",
+      "domain": "programming",
+      "category": "fundamentals",
+      "subcategory": "control_flow",
+      "topic": "Recursion",
+      "object_type": "concept_seed",
+      "difficulty": "intermediate",
+      "content": "Recursion is when a function calls itself to solve a smaller version of the same problem, with a base case that stops the calls.",
+      "prerequisites": [
+        "programming.variables.concept_seed.v1"
+      ],
+      "misconceptions": [
+        "Forgetting a base case, causing infinite recursion."
+      ],
+      "learning_questions": [
+        "What happens to a recursive function that never reaches its base case?"
+      ],
+      "review_tags": [
+        "programming",
+        "control_flow"
+      ],
+      "first_door": "Recursion",
+      "next_step": "Answer: What happens to a recursive function that never reaches its base case?"
+    },
+    {
+      "id": "programming.big_o_notation.concept_seed.v1",
+      "domain": "programming",
+      "category": "computer_science",
+      "subcategory": "algorithms",
+      "topic": "Big-O Notation",
+      "object_type": "concept_seed",
+      "difficulty": "intermediate",
+      "content": "Big-O notation describes how an algorithm's running time or memory use grows as the input size grows, focusing on the dominant term as input gets large.",
+      "misconceptions": [
+        "Treating Big-O as an exact measurement of speed rather than a growth-rate description."
+      ],
+      "learning_questions": [
+        "Why does an O(n^2) algorithm eventually become slower than an O(n log n) algorithm as input grows, even if it starts out faster?"
+      ],
+      "review_tags": [
+        "programming",
+        "algorithms"
+      ],
+      "first_door": "Big-O Notation",
+      "next_step": "Answer: Why does an O(n^2) algorithm eventually become slower than an O(n log n) algorithm as input grows, even if it starts out faster?"
+    },
+    {
+      "id": "programming.git_commit.concept_seed.v1",
+      "domain": "programming",
+      "category": "tools",
+      "subcategory": "version_control",
+      "topic": "Git Commits",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "A git commit saves a snapshot of staged changes to the project's history, along with a message describing what changed and why.",
+      "unlocks": [
+        "programming.git_branch.concept_seed.v1"
+      ],
+      "misconceptions": [
+        "Thinking a commit saves the whole project every time instead of just the changes since the last commit."
+      ],
+      "learning_questions": [
+        "Why is a clear commit message useful to someone reading the project's history later?"
+      ],
+      "review_tags": [
+        "programming",
+        "git"
+      ],
+      "first_door": "Git Commits",
+      "next_step": "Answer: Why is a clear commit message useful to someone reading the project's history later?"
+    },
+    {
+      "id": "programming.git_branch.concept_seed.v1",
+      "domain": "programming",
+      "category": "tools",
+      "subcategory": "version_control",
+      "topic": "Git Branches",
+      "object_type": "concept_seed",
+      "difficulty": "beginner_plus",
+      "content": "A git branch is an independent line of development, letting changes be made and tested without affecting the main codebase until they're merged.",
+      "prerequisites": [
+        "programming.git_commit.concept_seed.v1"
+      ],
+      "misconceptions": [
+        "Thinking branches copy the whole project rather than tracking a divergent set of commits."
+      ],
+      "learning_questions": [
+        "Why would a developer create a new branch before starting a new feature?"
+      ],
+      "review_tags": [
+        "programming",
+        "git"
+      ],
+      "first_door": "Git Branches",
+      "next_step": "Answer: Why would a developer create a new branch before starting a new feature?"
+    },
+    {
+      "id": "networking.tcp_vs_udp.concept_seed.v1",
+      "domain": "networking",
+      "category": "protocols",
+      "subcategory": "transport_layer",
+      "topic": "TCP vs UDP",
+      "object_type": "concept_seed",
+      "difficulty": "intermediate",
+      "content": "TCP guarantees ordered, reliable delivery of data by confirming receipt and resending lost packets. UDP sends data without those guarantees, trading reliability for lower overhead and speed.",
+      "misconceptions": [
+        "Assuming UDP is always worse because it's 'less reliable', ignoring that some applications (like live video) prefer speed over guaranteed delivery."
+      ],
+      "learning_questions": [
+        "Why might a video call use UDP instead of TCP?"
+      ],
+      "review_tags": [
+        "networking",
+        "protocols"
+      ],
+      "first_door": "TCP vs UDP",
+      "next_step": "Answer: Why might a video call use UDP instead of TCP?"
+    },
+    {
+      "id": "language.french_greetings.concept_seed.v1",
+      "domain": "language_learning",
+      "category": "french",
+      "subcategory": "greetings",
+      "topic": "French Greetings",
+      "object_type": "concept_seed",
+      "difficulty": "beginner",
+      "content": "Common French greetings include bonjour (hello, daytime), bonsoir (good evening), and salut (a casual hi/bye among friends).",
+      "misconceptions": [
+        "Using 'bonjour' late at night instead of 'bonsoir'."
+      ],
+      "learning_questions": [
+        "When would you say 'bonsoir' instead of 'bonjour'?"
+      ],
+      "review_tags": [
+        "language",
+        "french"
+      ],
+      "first_door": "French Greetings",
+      "next_step": "Answer: When would you say 'bonsoir' instead of 'bonjour'?"
+    }
+  ]
+}
