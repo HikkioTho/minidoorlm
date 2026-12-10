@@ -127,3 +127,17 @@ Pick a model with environment variables (keys are never stored in the repo):
 Unlocked removes OpenDoor's filter, not the safeguards built into a hosted model. To test a model with no provider-side guardrails, point `OPENDOOR_LLM_BASE_URL` at a model you run yourself.
 
 **Never** set `OPENDOOR_UNLOCKED` on a public deployment (Render). If you deploy `/chat` publicly with an API key configured, also set `OPENDOOR_REQUIRE_API_KEY=true` and `OPENDOOR_API_KEY`, or anyone can spend your key.
+
+## Learner privacy
+
+Learners tell OpenDoor what they don't know, so their data is private by default. `security/learner_privacy.py` enforces it:
+
+- **Device keys.** The first device to set up an email (after accepting the Terms) gets a key. The API opens that learner's data only with it, so typing someone else's email gets nothing. An admin can reset a lost device: `python -m security.learner_privacy reset EMAIL`.
+- **No emails at rest.** Data is stored under an HMAC of the email. Every log line passes through `scrub_emails`.
+- **Encrypted text.** Session summaries, mistake notes and Streamlit profiles are encrypted with `OPENDOOR_DATA_KEY`.
+- **Opt-in memory.** Nothing about a learner's progress is saved unless they turn on "Remember my progress". Turning it off erases what was saved.
+- **Retention.** Learning data is erased after 30/90/180/365 days of inactivity (learner's choice, default 180). Run `python -m security.learner_privacy purge` on a schedule; the API also purges hourly on traffic.
+- **Export and erase** from the Profile page, immediately, with no admin step.
+- **No third parties** in the pages: fonts are self-hosted, no analytics.
+
+Set `OPENDOOR_PSEUDONYM_SECRET` and `OPENDOOR_DATA_KEY` in production and never change them. `/api/health` reports `privacy.secrets_configured`. The Terms and Privacy Policy are in `policies/` (served at `/terms` and `/privacy`) and are drafts that need a lawyer's review before a public launch.

@@ -116,11 +116,27 @@ def create_snapshot(profile, assignment, chat_history: List[Dict[str, Any]], ach
     )
 
 
+def read_snapshot_file(path: Path) -> Optional[LearningSessionSnapshot]:
+    """Read one snapshot file, encrypted or (older) plain JSON."""
+
+    from security.learner_privacy import decrypt_text
+
+    try:
+        payload = json.loads(decrypt_text(path.read_text(encoding="utf-8")))
+        return LearningSessionSnapshot(**payload)
+    except (json.JSONDecodeError, TypeError, OSError):
+        return None
+
+
 def save_snapshot(snapshot: LearningSessionSnapshot) -> Path:
     session_dir = get_session_dir()
     user_key = slugify_key(snapshot.profile_name)
     path = session_dir / f"{user_key}__{snapshot.session_id}.json"
-    path.write_text(json.dumps(asdict(snapshot), indent=2), encoding="utf-8")
+    # The whole snapshot is encrypted at rest: it says what the learner was
+    # working on and where they struggled (see security/learner_privacy.py).
+    from security.learner_privacy import encrypt_text
+
+    path.write_text(encrypt_text(json.dumps(asdict(snapshot))), encoding="utf-8")
     return path
 
 
@@ -138,8 +154,7 @@ def load_latest_snapshot() -> Optional[LearningSessionSnapshot]:
     if not files:
         return None
 
-    payload = json.loads(files[0].read_text(encoding="utf-8"))
-    return LearningSessionSnapshot(**payload)
+    return read_snapshot_file(files[0])
 
 
 def load_latest_snapshot_for_user(user_key: str) -> Optional[LearningSessionSnapshot]:
@@ -155,11 +170,7 @@ def load_latest_snapshot_for_user(user_key: str) -> Optional[LearningSessionSnap
     if not files:
         return None
 
-    try:
-        payload = json.loads(files[0].read_text(encoding="utf-8"))
-        return LearningSessionSnapshot(**payload)
-    except (json.JSONDecodeError, TypeError, OSError):
-        return None
+    return read_snapshot_file(files[0])
 
 
 def save_session_snapshot_for_user(

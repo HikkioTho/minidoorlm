@@ -46,7 +46,7 @@ app.add_middleware(
     allow_origins=list(SECURITY_CONFIG.allowed_origins),
     allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["Content-Type", "X-OpenDoor-API-Key"],
+    allow_headers=["Content-Type", "X-OpenDoor-API-Key", "X-OpenDoor-Learner", "X-OpenDoor-Learner-Key"],
 )
 
 
@@ -112,7 +112,20 @@ class SessionCloseRequest(BaseModel):
 
 class DeleteRequestRequest(BaseModel):
     user_email: Optional[str] = None
+    # Accepted for older clients but never stored: a reason for deleting
+    # is itself something the learner may not want kept.
     reason: str = ""
+
+
+class LearnerClaimRequest(BaseModel):
+    user_email: str
+    accept_terms_version: str
+    remember_progress: bool = False
+
+
+class PrivacySettingsRequest(BaseModel):
+    remember_progress: Optional[bool] = None
+    retention_days: Optional[int] = None
 
 
 class ChatMessage(BaseModel):
@@ -169,6 +182,44 @@ def safety_block(decision) -> Dict[str, Any]:
         "next_actions": ["Rephrase the request", "Ask something else"],
         "source_note": "Blocked by learning_guard before reaching the model.",
     }
+
+
+LEARNER_EMAIL_HEADER = "x-opendoor-learner"
+LEARNER_KEY_HEADER = "x-opendoor-learner-key"
+
+
+def learner_email_from(request: Request, fallback: Optional[str] = None) -> str:
+    """The learner's email, preferably from a header so it never appears in
+    URLs (and so never in access logs or browser history)."""
+
+    return normalize_user_email(request.headers.get(LEARNER_EMAIL_HEADER) or fallback)
+
+
+def require_learner(request: Request, fallback_email: Optional[str] = None):
+    """Open this learner's data only with their device key.
+
+    Returns (email, LearnerRecord). The record's learner_id -- never the
+    email -- is what every store is keyed by.
+    """
+
+    from security.learner_privacy import LearnerAuthError, verify_learner
+
+    email = learner_email_from(request, fallback_email)
+    try:
+        return email, verify_learner(email, request.headers.get(LEARNER_KEY_HEADER))
+    except LearnerAuthError as error:
+        raise HTTPException(status_code=error.status, detail=str(error))
+
+
+def optional_learner(request: Request, fallback_email: Optional[str] = None):
+    """The learner record when this request carries a valid key, else None.
+    For features that work without an account but only save progress for
+    a signed-in learner who turned saving on."""
+
+    try:
+        return require_learner(request, fallback_email)[1]
+    except HTTPException:
+        return None
 
 
 def to_dict(value: Any) -> Any:
@@ -230,13 +281,20 @@ def health() -> Dict[str, Any]:
             "rate_limit_per_minute": SECURITY_CONFIG.rate_limit_per_minute,
             "max_request_bytes": SECURITY_CONFIG.max_request_bytes,
         },
+        "privacy": {
+            # True only when both secrets come from the environment, as a
+            # real deployment needs (names only; values are never shown).
+            "secrets_configured": not __import__(
+                "security.learner_privacy", fromlist=["missing_production_secrets"]
+            ).missing_production_secrets(),
+        },
     }
 
 
 @app.get("/api/home")
-def home_state(user_email: str = "local_beta_user@example.local") -> Dict[str, Any]:
-    safe_user_email = normalize_user_email(user_email)
-    snapshot = load_latest_snapshot_for_user(safe_user_email)
+def home_state(request: Request, user_email: Optional[str] = None) -> Dict[str, Any]:
+    safe_user_email, learner = require_learner(request, user_email)
+    snapshot = load_latest_snapshot_for_user(learner.learner_id) if learner.remember_progress else None
     resume_message = build_resume_message(snapshot)
 
     return {
@@ -245,7 +303,12 @@ def home_state(user_email: str = "local_beta_user@example.local") -> Dict[str, A
         "user_email": safe_user_email,
         "profile_status": "Returning learner" if snapshot else "New learner",
         "current_realm": "Midgard",
-        "privacy_note": "Profiles are owner/admin scoped. Runtime data is not committed.",
+        "privacy_note": (
+            "Your progress is saved on this device's key only."
+            if learner.remember_progress
+            else "Progress saving is off, so nothing about your learning is kept."
+        ),
+        "remember_progress": learner.remember_progress,
         "next_action": "Ask a quick question, build a lesson, or open a branch.",
         "has_previous_session": snapshot is not None,
         "resume_message": resume_message,
@@ -260,7 +323,7 @@ def conversation_datasets() -> Dict[str, Any]:
 
 
 @app.get("/api/growth/state")
-def growth_state(user_email: str = "local_beta_user@example.local") -> Dict[str, Any]:
+def growth_state(request: Request, user_email: Optional[str] = None) -> Dict[str, Any]:
     """Real per-domain mastery for this learner, for the Yggdrasil tree.
 
     Honest status: only homework review currently records evidence here
@@ -273,17 +336,17 @@ def growth_state(user_email: str = "local_beta_user@example.local") -> Dict[str,
     real to show are absent and keep their static label.
     """
 
-    safe_user_email = normalize_user_email(user_email)
+    safe_user_email, learner = require_learner(request, user_email)
 
     try:
         from growth_engine import domain_summary, realm_summary
 
-        domains = domain_summary(safe_user_email)
+        domains = domain_summary(learner.learner_id)
         return {
             "ok": True,
             "user_email": safe_user_email,
             "domains": domains,
-            "realms": realm_summary(safe_user_email),
+            "realms": realm_summary(learner.learner_id),
             "has_growth_data": bool(domains),
         }
     except Exception as error:
@@ -293,7 +356,7 @@ def growth_state(user_email: str = "local_beta_user@example.local") -> Dict[str,
             "domains": {},
             "realms": {},
             "has_growth_data": False,
-            "error": str(error),
+            "error": "Growth data could not be read.",
         }
 
 
@@ -311,6 +374,75 @@ def chat_client_host(request: Request) -> str:
         return "forwarded"
 
     return request.client.host if request.client else "unknown"
+
+
+POLICY_DIR = Path(__file__).resolve().parent / "policies"
+POLICY_PAGES = {"terms": "terms_of_service.md", "privacy": "privacy_policy.md"}
+
+
+def render_policy_markdown(text: str) -> str:
+    """Tiny, dependency-free renderer for our own policy files: headings,
+    paragraphs, bullet lists and **bold**. Everything is HTML-escaped first."""
+
+    import html
+    import re
+
+    def inline(value: str) -> str:
+        return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", html.escape(value))
+
+    parts, in_list = [], False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("- "):
+            if not in_list:
+                parts.append("<ul>")
+                in_list = True
+            parts.append(f"<li>{inline(stripped[2:])}</li>")
+            continue
+        if in_list:
+            parts.append("</ul>")
+            in_list = False
+        if stripped.startswith("## "):
+            parts.append(f"<h2>{inline(stripped[3:])}</h2>")
+        elif stripped.startswith("# "):
+            parts.append(f"<h1>{inline(stripped[2:])}</h1>")
+        elif stripped:
+            parts.append(f"<p>{inline(stripped)}</p>")
+    if in_list:
+        parts.append("</ul>")
+    return "\n".join(parts)
+
+
+def policy_page(name: str) -> HTMLResponse:
+    body = render_policy_markdown((POLICY_DIR / POLICY_PAGES[name]).read_text(encoding="utf-8"))
+    return HTMLResponse(
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        f"<title>OpenDoor {name.title()}</title><style>"
+        "body{background:#0b0b09;color:#f5f2e6;font:16px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;"
+        "max-width:720px;margin:0 auto;padding:32px 20px 64px}"
+        "h1,h2{font-family:ui-monospace,Menlo,Consolas,monospace}h2{margin-top:2em}"
+        "strong{color:#c8ff4a}li{margin:.3em 0}"
+        f"</style></head><body>{body}</body></html>"
+    )
+
+
+@app.get("/terms", response_class=HTMLResponse)
+def terms_page() -> HTMLResponse:
+    return policy_page("terms")
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy_page() -> HTMLResponse:
+    return policy_page("privacy")
+
+
+@app.get("/api/legal")
+def legal_versions() -> Dict[str, Any]:
+    from security.learner_privacy import PRIVACY_VERSION, TERMS_VERSION
+
+    return {"ok": True, "terms_version": TERMS_VERSION, "privacy_version": PRIVACY_VERSION,
+            "terms_path": "/terms", "privacy_path": "/privacy"}
 
 
 @app.get("/chat", response_class=HTMLResponse)
@@ -333,13 +465,16 @@ def chat(payload: ChatRequest, request: Request) -> Dict[str, Any]:
     import chat_lab
     from llm_provider import ProviderError
 
-    user_email = normalize_user_email(payload.user_email)
+    from security.learner_privacy import learner_id
+
+    # The red-team log records the pseudonymous id, never the email.
+    user_id = learner_id(normalize_user_email(payload.user_email))
 
     try:
         return chat_lab.run_chat(
             messages=[message.model_dump() for message in payload.messages],
             mode=payload.mode,
-            user_id=user_email,
+            user_id=user_id,
             client_host=chat_client_host(request),
             system_override=payload.system_prompt,
             max_tokens=payload.max_tokens,
@@ -443,14 +578,15 @@ def concept_prerequisites(concept_id: str) -> Dict[str, Any]:
 
 @app.get("/api/learner/state")
 def learner_state(
-    user_email: str = "local_beta_user@example.local",
+    request: Request,
     concept_id: str = "",
+    user_email: Optional[str] = None,
 ) -> Dict[str, Any]:
     """The combined mastery + confidence + misconception view a teaching
     prompt should read before deciding how to respond (see
     learner_model.get_learner_state)."""
 
-    safe_user_email = normalize_user_email(user_email)
+    _, learner = require_learner(request, user_email)
     clean_concept_id = validate_text_field("concept id", concept_id, max_chars=200)
 
     if not clean_concept_id:
@@ -458,18 +594,19 @@ def learner_state(
 
     from learner_model import get_learner_state
 
-    return {"ok": True, **get_learner_state(safe_user_email, clean_concept_id)}
+    return {"ok": True, **get_learner_state(learner.learner_id, clean_concept_id)}
 
 
 @app.get("/api/learner/diagnose")
 def learner_diagnose(
-    user_email: str = "local_beta_user@example.local",
+    request: Request,
     concept_id: str = "",
+    user_email: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Principle 7: find the smallest broken prerequisite link for a
     concept the learner is stuck on, instead of restarting the topic."""
 
-    safe_user_email = normalize_user_email(user_email)
+    _, learner = require_learner(request, user_email)
     clean_concept_id = validate_text_field("concept id", concept_id, max_chars=200)
 
     if not clean_concept_id:
@@ -477,13 +614,16 @@ def learner_diagnose(
 
     from learner_model import diagnose_gap
 
-    diagnosis = diagnose_gap(safe_user_email, clean_concept_id)
+    diagnosis = diagnose_gap(learner.learner_id, clean_concept_id)
     return {"ok": True, "concept_id": clean_concept_id, "diagnosis": diagnosis}
 
 
 @app.post("/api/misconceptions")
-def record_misconception_endpoint(payload: MisconceptionRequest) -> Dict[str, Any]:
-    user_email = normalize_user_email(payload.user_email)
+def record_misconception_endpoint(payload: MisconceptionRequest, request: Request) -> Dict[str, Any]:
+    _, learner = require_learner(request, payload.user_email)
+    if not learner.remember_progress:
+        return {"ok": True, "status": "not_saved", "misconception": None,
+                "message": "Progress saving is off, so this was not stored."}
     concept_id = validate_text_field("concept id", payload.concept_id, max_chars=200)
     description = validate_text_field(
         "description", payload.description, max_chars=SECURITY_CONFIG.max_text_chars
@@ -492,7 +632,7 @@ def record_misconception_endpoint(payload: MisconceptionRequest) -> Dict[str, An
     from learner_model import record_misconception
 
     misconception = record_misconception(
-        user_id=user_email,
+        user_id=learner.learner_id,
         concept_id=concept_id,
         description=description,
         source_event_id=payload.source_event_id,
@@ -502,26 +642,29 @@ def record_misconception_endpoint(payload: MisconceptionRequest) -> Dict[str, An
 
 @app.get("/api/misconceptions")
 def list_misconceptions_endpoint(
-    user_email: str = "local_beta_user@example.local",
+    request: Request,
     concept_id: Optional[str] = None,
     status: str = "active",
+    user_email: Optional[str] = None,
 ) -> Dict[str, Any]:
-    safe_user_email = normalize_user_email(user_email)
+    _, learner = require_learner(request, user_email)
 
     from learner_model import list_misconceptions
 
-    misconceptions = list_misconceptions(safe_user_email, concept_id, status=status)
+    misconceptions = list_misconceptions(learner.learner_id, concept_id, status=status)
     return {"ok": True, "misconceptions": [to_dict(item) for item in misconceptions]}
 
 
 @app.post("/api/misconceptions/{misconception_id}/resolve")
-def resolve_misconception_endpoint(misconception_id: int, payload: MisconceptionResolveRequest) -> Dict[str, Any]:
+def resolve_misconception_endpoint(
+    misconception_id: int, payload: MisconceptionResolveRequest, request: Request
+) -> Dict[str, Any]:
     from learner_model import resolve_misconception
 
-    user_email = normalize_user_email(payload.user_email)
+    _, learner = require_learner(request, payload.user_email)
     note = validate_text_field("resolution note", payload.resolution_note, max_chars=1000, required=False)
 
-    if not resolve_misconception(misconception_id, user_id=user_email, resolution_note=note):
+    if not resolve_misconception(misconception_id, user_id=learner.learner_id, resolution_note=note):
         raise HTTPException(status_code=404, detail="No active misconception with that id for this learner.")
 
     return {"ok": True, "status": "resolved"}
@@ -652,7 +795,7 @@ def build_lesson(payload: LessonRequest) -> Dict[str, Any]:
 
 
 @app.post("/api/homework-review")
-def homework_review(payload: HomeworkReviewRequest) -> Dict[str, Any]:
+def homework_review(payload: HomeworkReviewRequest, request: Request) -> Dict[str, Any]:
     topic = validate_text_field(
         "topic",
         payload.topic,
@@ -674,13 +817,18 @@ def homework_review(payload: HomeworkReviewRequest) -> Dict[str, Any]:
 
         review = review_homework_response(topic=topic, response=response)
 
+        learner = optional_learner(request, payload.user_email)
+
         try:
             from growth_engine import record_evidence
+
+            if learner is None or not learner.remember_progress:
+                raise LookupError("progress saving is off")
 
             concept_id, domain = homework_concept(topic)
             quality = HOMEWORK_QUALITY.get(review.label, 1)
             record_evidence(
-                user_id=user_email,
+                user_id=learner.learner_id,
                 concept_id=concept_id,
                 concept_name=topic,
                 domain=domain,
@@ -716,7 +864,10 @@ def feedback(payload: FeedbackRequest) -> Dict[str, Any]:
         max_chars=SECURITY_CONFIG.max_text_chars,
         required=False,
     )
-    actor = normalize_user_email(payload.user_email)
+    from security.learner_privacy import learner_id
+
+    # Logs carry the pseudonymous id, never the email.
+    actor = learner_id(normalize_user_email(payload.user_email))
     metadata = validate_metadata(
         payload.metadata,
         max_items=SECURITY_CONFIG.max_metadata_items,
@@ -786,7 +937,7 @@ def homework_concept(topic: str) -> tuple[str, str]:
 
 
 @app.post("/api/session/close")
-def close_session(payload: SessionCloseRequest) -> Dict[str, Any]:
+def close_session(payload: SessionCloseRequest, request: Request) -> Dict[str, Any]:
     """Persist a compact memory packet for this user before a fresh session starts.
 
     This is the FastAPI-path equivalent of the Streamlit
@@ -795,7 +946,15 @@ def close_session(payload: SessionCloseRequest) -> Dict[str, Any]:
     ``/api/home`` can resume the learner correctly next time.
     """
 
-    user_email = normalize_user_email(payload.user_email)
+    _, learner = require_learner(request, payload.user_email)
+
+    if not learner.remember_progress:
+        return {
+            "ok": True,
+            "status": "not_saved",
+            "session_id": None,
+            "message": "Progress saving is off, so this session was not stored.",
+        }
 
     active_topic = validate_text_field(
         "active topic", payload.active_topic, max_chars=SECURITY_CONFIG.max_text_chars, required=False
@@ -824,7 +983,7 @@ def close_session(payload: SessionCloseRequest) -> Dict[str, Any]:
     ]
 
     snapshot = save_session_snapshot_for_user(
-        user_email=user_email,
+        user_email=learner.learner_id,
         active_topic=active_topic,
         last_summary=last_summary,
         weak_spots=weak_spots,
@@ -841,38 +1000,113 @@ def close_session(payload: SessionCloseRequest) -> Dict[str, Any]:
     }
 
 
-@app.post("/api/privacy/delete-request")
-def privacy_delete_request(payload: DeleteRequestRequest) -> Dict[str, Any]:
-    """Record a data-deletion request for admin follow-up.
+@app.post("/api/learner/claim")
+def claim_learner_endpoint(payload: LearnerClaimRequest) -> Dict[str, Any]:
+    """Set up this email on this device after the learner accepts the terms.
 
-    This does not perform an automated delete yet (there is no account
-    system to scope it to safely) — it logs an auditable request so an
-    admin can act on it by hand. Honest status: request intake only.
+    Returns the learner key once. The frontend keeps it on the device and
+    sends it with every request for this learner's data.
     """
 
-    user_email = normalize_user_email(payload.user_email)
-    reason = validate_text_field("reason", payload.reason, max_chars=1000, required=False)
+    from security.learner_privacy import LearnerAuthError, claim_learner
+
+    email = normalize_user_email(payload.user_email)
+    try:
+        key = claim_learner(email, payload.accept_terms_version, remember_progress=payload.remember_progress)
+    except LearnerAuthError as error:
+        raise HTTPException(status_code=error.status, detail=str(error))
+
+    return {"ok": True, "learner_key": key, "remember_progress": payload.remember_progress}
+
+
+@app.post("/api/learner/accept-terms")
+def accept_terms_endpoint(request: Request) -> Dict[str, Any]:
+    from security.learner_privacy import LearnerAuthError, accept_new_terms
+
+    try:
+        accept_new_terms(learner_email_from(request), request.headers.get(LEARNER_KEY_HEADER, ""))
+    except LearnerAuthError as error:
+        raise HTTPException(status_code=error.status, detail=str(error))
+    return {"ok": True}
+
+
+@app.get("/api/privacy/settings")
+def privacy_settings(request: Request) -> Dict[str, Any]:
+    from security.learner_privacy import RETENTION_CHOICES
+
+    _, learner = require_learner(request)
+    return {
+        "ok": True,
+        "remember_progress": learner.remember_progress,
+        "retention_days": learner.retention_days,
+        "retention_choices": list(RETENTION_CHOICES),
+        "terms_version": learner.terms_version,
+        "accepted_at": learner.accepted_at,
+    }
+
+
+@app.post("/api/privacy/settings")
+def update_privacy_settings(payload: PrivacySettingsRequest, request: Request) -> Dict[str, Any]:
+    from security.learner_privacy import update_settings
+
+    _, learner = require_learner(request)
+    try:
+        learner = update_settings(learner, payload.remember_progress, payload.retention_days)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+    return {
+        "ok": True,
+        "remember_progress": learner.remember_progress,
+        "retention_days": learner.retention_days,
+        "message": (
+            "Saved."
+            if learner.remember_progress
+            else "Progress saving is off. Everything already stored about your learning was erased."
+        ),
+    }
+
+
+@app.get("/api/privacy/export")
+def privacy_export(request: Request) -> Dict[str, Any]:
+    """Everything OpenDoor stores about this learner, in readable form."""
+
+    from security.learner_privacy import export_learner_data
+
+    _, learner = require_learner(request)
+    return {"ok": True, "data": export_learner_data(learner)}
+
+
+@app.post("/api/privacy/delete")
+def privacy_delete(payload: DeleteRequestRequest, request: Request) -> Dict[str, Any]:
+    """Erase this learner's data and device key immediately.
+
+    No admin step: the learner holds the key, so the learner decides. The
+    audit log records only that a deletion happened, under the
+    pseudonymous id, with no reason text or email.
+    """
+
+    from security.learner_privacy import delete_learner_completely
+
+    _, learner = require_learner(request, payload.user_email)
+    counts = delete_learner_completely(learner)
 
     try:
         from security.audit_log import write_audit_event
 
         write_audit_event(
-            event_type="privacy:delete_request",
-            actor=user_email,
-            status="pending_admin_review",
-            message=reason or "No reason given.",
-            metadata={},
+            event_type="privacy:deleted",
+            actor=learner.learner_id,
+            status="applied",
+            message="Learner erased their data.",
+            metadata={key: value for key, value in counts.items()},
         )
-    except Exception as error:
-        return {
-            "ok": False,
-            "status": "error",
-            "message": "Could not record the deletion request. Please try again or contact an admin directly.",
-            "error": str(error),
-        }
+    except Exception:
+        pass
 
     return {
         "ok": True,
-        "status": "pending_admin_review",
-        "message": "Deletion request recorded. An admin will review and process it.",
+        "status": "deleted",
+        "deleted": counts,
+        "message": "Everything OpenDoor stored about you has been erased, including this device's key.",
     }

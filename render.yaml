@@ -24,3 +24,10 @@ services:
         value: runtime
       - key: OPENDOOR_DATA_DIR
         value: data
+      # Privacy secrets (see security/learner_privacy.py). Render generates
+      # them once. Keep them: changing either one makes stored learner data
+      # unreadable or unmatched.
+      - key: OPENDOOR_PSEUDONYM_SECRET
+        generateValue: true
+      - key: OPENDOOR_DATA_KEY
+        generateValue: true

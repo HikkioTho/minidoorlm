@@ -848,6 +848,60 @@ button:disabled {
   box-shadow: var(--shadow-sm);
 }
 
+.consent-gate {
+  max-width: 720px;
+}
+
+.consent-points {
+  margin: var(--space-4) 0;
+  padding-left: var(--space-5);
+  color: var(--fg-dim);
+  line-height: 1.55;
+}
+
+.consent-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.consent-check {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: start;
+  color: var(--fg-dim);
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.consent-check input {
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.consent-form .primary-button {
+  justify-self: start;
+}
+
+.privacy-card {
+  display: grid;
+  gap: var(--space-4);
+  border-color: var(--line-soft);
+}
+
+.privacy-card select {
+  margin-top: var(--space-2);
+  min-height: 42px;
+  padding: var(--space-2);
+}
+
+.danger-button {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 /* ---------- Responsive: tablet ---------- */
 
 @media (max-width: 1080px) {

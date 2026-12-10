@@ -4,11 +4,18 @@ growth evidence. Uses a temp SQLite file; never touches real data.
 """
 
 import os
+import shutil
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+
+# Runtime paths resolve inside the project; keep this run's files in tmp/.
+RUNTIME_REL = f"tmp/test_learner_api_{uuid.uuid4().hex[:8]}"
+os.environ["OPENDOOR_RUNTIME_DIR"] = RUNTIME_REL
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -42,27 +49,42 @@ def local():
     return TestClient(backend_api.app, client=("127.0.0.1", 50000))
 
 
+def claim(email, remember=True):
+    from security.learner_privacy import TERMS_VERSION
+
+    response = local().post(
+        "/api/learner/claim",
+        json={"user_email": email, "accept_terms_version": TERMS_VERSION, "remember_progress": remember},
+    )
+    assert response.status_code == 200, response.text
+    return {"X-OpenDoor-Learner": email, "X-OpenDoor-Learner-Key": response.json()["learner_key"]}
+
+
 def remote():
     return TestClient(backend_api.app, client=("203.0.113.9", 50000))
 
 
 def test_misconception_resolve_is_owner_only():
     client = local()
+    owner = claim("owner@example.com")
+    other = claim("someone_else@example.com")
     created = client.post(
-        "/api/misconceptions",
-        json={"user_email": "owner@example.com", "concept_id": "fractions", "description": "Adds denominators."},
+        "/api/misconceptions", headers=owner, json={"concept_id": "fractions", "description": "Adds denominators."}
     ).json()["misconception"]
 
-    stolen = client.post(
-        f"/api/misconceptions/{created['id']}/resolve",
-        json={"user_email": "someone_else@example.com", "resolution_note": "nope"},
-    )
+    # Another learner, with their own valid key, still can't resolve it.
+    stolen = client.post(f"/api/misconceptions/{created['id']}/resolve", headers=other, json={"resolution_note": "nope"})
     assert stolen.status_code == 404
 
-    still_active = client.get("/api/misconceptions", params={"user_email": "owner@example.com"}).json()
+    # Typing the owner's email without the owner's key opens nothing.
+    spoofed = {"X-OpenDoor-Learner": "owner@example.com", "X-OpenDoor-Learner-Key": other["X-OpenDoor-Learner-Key"]}
+    assert client.get("/api/misconceptions", headers=spoofed).status_code == 403
+    assert client.get("/api/misconceptions", params={"user_email": "owner@example.com"}).status_code == 403
+
+    still_active = client.get("/api/misconceptions", headers=owner).json()
     assert len(still_active["misconceptions"]) == 1
 
-    ok = client.post(f"/api/misconceptions/{created['id']}/resolve", json={"user_email": "owner@example.com"})
+    ok = client.post(f"/api/misconceptions/{created['id']}/resolve", headers=owner, json={})
     assert ok.status_code == 200
     print("test_misconception_resolve_is_owner_only ... passed")
 
@@ -87,22 +109,25 @@ def test_catalog_writes_are_local_only():
 def test_homework_evidence_uses_stable_ids_and_partial_credit():
     client = local()
     user = "hw@example.com"
+    headers = claim(user)
     knowledge_graph.upsert_concept("sql_joins", "SQL JOINs", domain="databases")
 
     # Score lands in "needs_more_detail" (reasoning + example, no uncertainty).
     response = "It joins rows because keys match, for example orders and customers."
     for topic in ("SQL JOINs", "sql joins!"):
         reviewed = client.post(
-            "/api/homework-review", json={"user_email": user, "topic": topic, "response": response}
+            "/api/homework-review", headers=headers, json={"user_email": user, "topic": topic, "response": response}
         ).json()
         assert reviewed["review"]["label"] == "needs_more_detail", reviewed["review"]
 
-    state = growth_engine.get_concept_state(user, "sql_joins")
+    from security.learner_privacy import learner_id
+
+    state = growth_engine.get_concept_state(learner_id(user), "sql_joins")
     assert state is not None, "Both spellings of the topic should land on one concept."
     assert state.review_count == 2 and state.domain == "databases"
     assert state.successful_recalls == 0, "needs_more_detail is partial credit, not a pass."
 
-    realms = client.get("/api/growth/state", params={"user_email": user}).json()["realms"]
+    realms = client.get("/api/growth/state", headers=headers).json()["realms"]
     assert realms["homework"]["concept_count"] == 1
     print("test_homework_evidence_uses_stable_ids_and_partial_credit ... passed")
 
@@ -114,9 +139,8 @@ def main():
         test_homework_evidence_uses_stable_ids_and_partial_credit()
         print("\nAll learner API smoke tests passed.")
     finally:
-        import shutil
-
         shutil.rmtree(TEMP_DIR, ignore_errors=True)
+        shutil.rmtree(REPO_ROOT / RUNTIME_REL, ignore_errors=True)
 
 
 if __name__ == "__main__":

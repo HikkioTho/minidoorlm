@@ -32,9 +32,20 @@ After creating the service from the blueprint, add:
 OPENDOOR_ADMIN_EMAILS=your_email@example.com
 ```
 
+## Privacy secrets
+
+Set these once per deployment and never change them (`render.yaml` generates them on Render):
+
+```text
+OPENDOOR_PSEUDONYM_SECRET=<long random value>
+OPENDOOR_DATA_KEY=<long random value>
+```
+
+Without them, keys are generated into `runtime/secrets/`, which is fine locally but is lost whenever a host wipes its disk.
+
 ## Beta Limits
 
-- No real login yet.
+- The React app and API use per-device learner keys (see `security/learner_privacy.py`). The Streamlit app still trusts the email typed into it; profiles are encrypted and logs never hold emails, but anyone can type someone else's email there.
 - Runtime profiles/uploads/SQLite are host-local unless persistent storage is attached.
 - Use trusted testers.
 - Do not invite users to enter sensitive student data yet.

@@ -104,21 +104,133 @@ async function requestJson(path, options = {}) {
   return response.json();
 }
 
-async function getJson(path) {
+async function getJson(path, extraHeaders = {}) {
   return requestJson(path, {
-    headers: requestHeaders(),
+    headers: requestHeaders(extraHeaders),
   });
 }
 
-async function postJson(path, payload, { keepalive = false } = {}) {
+async function postJson(path, payload, { keepalive = false, headers = {} } = {}) {
   return requestJson(path, {
     method: "POST",
     keepalive,
     headers: requestHeaders({
       "Content-Type": "application/json",
+      ...headers,
     }),
     body: JSON.stringify(payload),
   });
+}
+
+// ---------- Learner device key ----------
+// The backend only opens a learner's data for the device that set the
+// email up. That device keeps the key here; it is sent as a header (never
+// in a URL) with every request for this learner's data.
+
+const LEARNER_STORE = "opendoor.learners.v1";
+
+function readLearnerStore() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LEARNER_STORE) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLearnerStore(store) {
+  try {
+    localStorage.setItem(LEARNER_STORE, JSON.stringify(store));
+  } catch {
+    // Storage blocked (private mode): the key lives only for this tab.
+  }
+}
+
+const memoryKeys = {};
+
+function normalizeEmail(email) {
+  return String(email || "").trim().toLowerCase();
+}
+
+export function getLearnerKey(email) {
+  const id = normalizeEmail(email);
+  return memoryKeys[id] || readLearnerStore()[id] || "";
+}
+
+function saveLearnerKey(email, key) {
+  const id = normalizeEmail(email);
+  memoryKeys[id] = key;
+  writeLearnerStore({ ...readLearnerStore(), [id]: key });
+}
+
+export function forgetLearnerKey(email) {
+  const id = normalizeEmail(email);
+  delete memoryKeys[id];
+  const store = readLearnerStore();
+  delete store[id];
+  writeLearnerStore(store);
+}
+
+export function hasLearnerKey(email) {
+  return MOCK_MODE || Boolean(getLearnerKey(email));
+}
+
+function learnerHeaders(email) {
+  const key = getLearnerKey(email);
+  return {
+    "X-OpenDoor-Learner": normalizeEmail(email),
+    ...(key ? { "X-OpenDoor-Learner-Key": key } : {}),
+  };
+}
+
+export function getLegalVersions() {
+  if (MOCK_MODE) return mockDelay({ ok: true, terms_version: "preview", privacy_version: "preview" });
+  return getJson("/api/legal");
+}
+
+export function legalUrl(path) {
+  return `${API_BASE}${path}`;
+}
+
+export async function claimLearner(email, termsVersion, rememberProgress) {
+  if (MOCK_MODE) return mockDelay({ ok: true, learner_key: "preview" });
+
+  const response = await postJson("/api/learner/claim", {
+    user_email: normalizeEmail(email),
+    accept_terms_version: termsVersion,
+    remember_progress: Boolean(rememberProgress),
+  });
+  saveLearnerKey(email, response.learner_key);
+  return response;
+}
+
+export function acceptNewTerms(email) {
+  return postJson("/api/learner/accept-terms", {}, { headers: learnerHeaders(email) });
+}
+
+export function getPrivacySettings(email) {
+  if (MOCK_MODE) {
+    return mockDelay({ ok: true, remember_progress: true, retention_days: 180, retention_choices: [30, 90, 180, 365] });
+  }
+  return getJson("/api/privacy/settings", learnerHeaders(email));
+}
+
+export function updatePrivacySettings(email, changes) {
+  if (MOCK_MODE) return mockDelay({ ok: true, ...changes, message: "Saved (design preview)." });
+  return postJson("/api/privacy/settings", changes, { headers: learnerHeaders(email) });
+}
+
+export function exportMyData(email) {
+  if (MOCK_MODE) return mockDelay({ ok: true, data: { note: "Design preview: no real data." } });
+  return getJson("/api/privacy/export", learnerHeaders(email));
+}
+
+export async function deleteMyData(email) {
+  if (MOCK_MODE) return mockDelay({ ok: true, status: "deleted", message: "Erased (design preview)." });
+
+  const response = await postJson("/api/privacy/delete", {}, { headers: learnerHeaders(email) });
+  forgetLearnerKey(email);
+  return response;
 }
 
 export function getApiHealth() {
@@ -149,7 +261,7 @@ export function getHomeState(userEmail) {
     });
   }
 
-  return getJson(`/api/home?user_email=${encodeURIComponent(userEmail)}`);
+  return getJson("/api/home", learnerHeaders(userEmail));
 }
 
 export function askQuickAnswer(message, userEmail) {
@@ -199,11 +311,11 @@ export function reviewHomework(topic, response, userEmail) {
     });
   }
 
-  return postJson("/api/homework-review", {
-    topic,
-    response,
-    user_email: userEmail,
-  });
+  return postJson(
+    "/api/homework-review",
+    { topic, response, user_email: userEmail },
+    { headers: learnerHeaders(userEmail) },
+  );
 }
 
 export function sendFeedback(eventType, message, rating, userEmail, metadata = {}) {
@@ -233,7 +345,7 @@ export function closeSession(userEmail, snapshot, options = {}) {
     strong_spots: snapshot.strongSpots || [],
     recent_events: snapshot.recentEvents || [],
     next_best_action: snapshot.nextBestAction || "",
-  }, options);
+  }, { ...options, headers: learnerHeaders(userEmail) });
 }
 
 export function getGrowthState(userEmail) {
@@ -262,16 +374,5 @@ export function getGrowthState(userEmail) {
     });
   }
 
-  return getJson(`/api/growth/state?user_email=${encodeURIComponent(userEmail)}`);
-}
-
-export function requestDataDeletion(userEmail, reason) {
-  if (MOCK_MODE) {
-    return mockDelay({ ok: true, status: "pending_admin_review", message: "Deletion request recorded (design preview)." });
-  }
-
-  return postJson("/api/privacy/delete-request", {
-    user_email: userEmail,
-    reason,
-  });
+  return getJson("/api/growth/state", learnerHeaders(userEmail));
 }

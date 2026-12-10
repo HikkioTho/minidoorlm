@@ -3,3 +3,4 @@ streamlit
 fastapi
 uvicorn
 pydantic
+cryptography

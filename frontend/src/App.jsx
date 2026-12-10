@@ -23,9 +23,18 @@ import {
   getHomeState,
   hasConfiguredApiKey,
   MOCK_MODE,
-  requestDataDeletion,
+  acceptNewTerms,
+  claimLearner,
+  deleteMyData,
+  exportMyData,
+  getLegalVersions,
+  getPrivacySettings,
+  forgetLearnerKey,
+  hasLearnerKey,
+  legalUrl,
   reviewHomework,
   sendFeedback,
+  updatePrivacySettings,
 } from "./api.js";
 
 const realms = [
@@ -793,36 +802,207 @@ function PreviewModeBadge() {
   );
 }
 
-function DataDeletionRequest({ userEmail }) {
+// Shown before first use on this device, and again when the terms change.
+// Nothing about the learner is stored until they accept, and progress
+// saving stays off unless they tick it.
+function ConsentGate({ userEmail, setUserEmail, onReady, termsChanged }) {
+  const [email, setEmail] = useState(userEmail);
+  const [agreed, setAgreed] = useState(false);
+  const [remember, setRemember] = useState(false);
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
 
-  async function submitRequest() {
-    setStatus("sending");
+  async function start(event) {
+    event.preventDefault();
+    setStatus("working");
+    setMessage("");
 
     try {
-      const response = await requestDataDeletion(userEmail, "Requested from the Profile page.");
-      setStatus("sent");
-      setMessage(response.message || "Deletion request recorded.");
+      if (termsChanged) {
+        await acceptNewTerms(email);
+      } else {
+        const legal = await getLegalVersions();
+        await claimLearner(email, legal.terms_version, remember);
+      }
+      setUserEmail(email.trim().toLowerCase());
+      onReady();
     } catch (error) {
       setStatus("error");
-      setMessage(error?.userMessage || "Could not send the deletion request. Try again.");
+      setMessage(error?.userMessage || "Couldn't set up this device. Try again.");
     }
   }
 
   return (
-    <div className="data-deletion-card">
-      <span className="tiny-label">Your data</span>
-      <p>Request deletion of your OpenDoor learner data. An admin reviews every request by hand during the friends beta.</p>
-      <button
-        className="secondary-button"
-        disabled={status === "sending" || status === "sent"}
-        onClick={submitRequest}
-        type="button"
-      >
-        {status === "sent" ? "Request sent" : status === "sending" ? "Sending..." : "Request data deletion"}
-      </button>
-      {message && <p className={status === "error" ? "error-note" : "source-note"}>{message}</p>}
+    <section className="placeholder-page consent-gate">
+      <span className="tiny-label">{termsChanged ? "Updated terms" : "Before you start"}</span>
+      <h2>{termsChanged ? "Our Terms or Privacy Policy changed" : "Your learning stays yours"}</h2>
+      <ul className="consent-points">
+        <li>Only this device can open your learning data. Someone typing your email elsewhere gets nothing.</li>
+        <li>Your email isn't stored with your learning data, and notes about your mistakes are encrypted.</li>
+        <li>You can download or erase everything from your Profile page, any time.</li>
+      </ul>
+
+      <form onSubmit={start} className="consent-form">
+        {!termsChanged && (
+          <label className="side-section">
+            <span className="tiny-label">Your email</span>
+            <input
+              className="side-input"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </label>
+        )}
+
+        <label className="consent-check">
+          <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+          <span>
+            I've read and agree to the{" "}
+            <a href={legalUrl("/terms")} target="_blank" rel="noreferrer">Terms of Service</a> and{" "}
+            <a href={legalUrl("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a>. I'm 13 or older, and if
+            I'm under 18 a parent or guardian agrees too.
+          </span>
+        </label>
+
+        {!termsChanged && (
+          <label className="consent-check">
+            <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+            <span>
+              Remember my progress (optional). OpenDoor keeps what you practise and where you got stuck so it can pick up
+              where you left off. Leave this off and nothing about your learning is saved. You can change it later.
+            </span>
+          </label>
+        )}
+
+        <button className="primary-button" disabled={!agreed || status === "working"} type="submit">
+          {status === "working" ? "Setting up..." : termsChanged ? "Accept and continue" : "Start learning"}
+        </button>
+        {message && <p className="error-note">{message}</p>}
+      </form>
+    </section>
+  );
+}
+
+function PrivacySettingsCard({ userEmail, onDeleted }) {
+  const [settings, setSettings] = useState(null);
+  const [message, setMessage] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getPrivacySettings(userEmail)
+      .then(setSettings)
+      .catch((error) => setMessage(error?.userMessage || "Couldn't load your privacy settings."));
+  }, [userEmail]);
+
+  async function change(changes) {
+    if (changes.remember_progress === false && !window.confirm(
+      "Turn off progress saving? Everything OpenDoor has saved about your learning will be erased now.",
+    )) {
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const response = await updatePrivacySettings(userEmail, changes);
+      setSettings((current) => ({ ...current, ...changes }));
+      setMessage(response.message || "Saved.");
+    } catch (error) {
+      setMessage(error?.userMessage || "Couldn't save that setting.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download() {
+    setBusy(true);
+    try {
+      const response = await exportMyData(userEmail);
+      const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "opendoor-my-data.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      setMessage("Downloaded everything OpenDoor stores about you.");
+    } catch (error) {
+      setMessage(error?.userMessage || "Couldn't prepare your download.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function eraseEverything() {
+    setBusy(true);
+    try {
+      await deleteMyData(userEmail);
+      onDeleted();
+    } catch (error) {
+      setMessage(error?.userMessage || "Couldn't erase your data. Try again.");
+      setBusy(false);
+    }
+  }
+
+  if (!settings) {
+    return (
+      <div className="data-deletion-card">
+        <span className="tiny-label">Privacy</span>
+        <p>{message || "Loading your privacy settings..."}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="data-deletion-card privacy-card">
+      <span className="tiny-label">Privacy</span>
+
+      <label className="consent-check">
+        <input
+          type="checkbox"
+          checked={settings.remember_progress}
+          disabled={busy}
+          onChange={(event) => change({ remember_progress: event.target.checked })}
+        />
+        <span>Remember my progress between visits. Turning this off erases what's saved.</span>
+      </label>
+
+      <label className="side-section">
+        <span className="tiny-label">Erase my learning history if I don't use OpenDoor for</span>
+        <select
+          disabled={busy}
+          value={settings.retention_days}
+          onChange={(event) => change({ retention_days: Number(event.target.value) })}
+        >
+          {(settings.retention_choices || [30, 90, 180, 365]).map((days) => (
+            <option key={days} value={days}>{days} days</option>
+          ))}
+        </select>
+      </label>
+
+      <div className="mode-row">
+        <button className="secondary-button" disabled={busy} onClick={download} type="button">
+          Download my data
+        </button>
+        {!confirmDelete ? (
+          <button className="secondary-button" disabled={busy} onClick={() => setConfirmDelete(true)} type="button">
+            Erase everything
+          </button>
+        ) : (
+          <button className="secondary-button danger-button" disabled={busy} onClick={eraseEverything} type="button">
+            Yes, erase it all now
+          </button>
+        )}
+      </div>
+      {confirmDelete && (
+        <p className="error-note">This erases your learning history and this device's key straight away. It can't be undone.</p>
+      )}
+      {message && <p className="source-note">{message}</p>}
+      <p className="source-note">
+        <a href={legalUrl("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a> ·{" "}
+        <a href={legalUrl("/terms")} target="_blank" rel="noreferrer">Terms of Service</a>
+      </p>
     </div>
   );
 }
@@ -846,6 +1026,8 @@ export default function App() {
   const [growthState, setGrowthState] = useState(null);
   const [lastActivity, setLastActivity] = useState(null);
   const [apiStatus, setApiStatus] = useState(defaultApiStatus);
+  const [learnerVersion, setLearnerVersion] = useState(0);
+  const [termsChanged, setTermsChanged] = useState(false);
 
   const selectedRealm =
     realms.find((realm) => realm.id === selectedRealmId) || realms[1];
@@ -890,12 +1072,36 @@ export default function App() {
     };
   }, []);
 
+  // learnerVersion changes after setup or erasure, so the key check reruns.
+  const learnerReady = hasLearnerKey(userEmail) && learnerVersion >= 0;
+  const showConsent = !MOCK_MODE && (!learnerReady || termsChanged);
+
   useEffect(() => {
+    if (!learnerReady) {
+      setHomeState(null);
+      setGrowthState(null);
+      return;
+    }
+
     getHomeState(userEmail)
-      .then(setHomeState)
-      .catch(() => {
+      .then((state) => {
+        setTermsChanged(false);
+        setHomeState(state);
+      })
+      .catch((error) => {
+        if (error?.status === 428) {
+          setTermsChanged(true);
+          return;
+        }
+        if (error?.status === 401) {
+          // The account no longer exists on the server (erased or reset):
+          // drop the stale key so the learner can set up again.
+          forgetLearnerKey(userEmail);
+          setLearnerVersion((version) => version + 1);
+          return;
+        }
         setHomeState({
-          profile_status: "API offline",
+          profile_status: error?.status === "offline" ? "API offline" : "Can't open this learner",
           current_realm: "Midgard",
           has_previous_session: false,
         });
@@ -904,7 +1110,7 @@ export default function App() {
     getGrowthState(userEmail)
       .then(setGrowthState)
       .catch(() => setGrowthState(null));
-  }, [userEmail]);
+  }, [userEmail, learnerReady, learnerVersion]);
 
   function selectRealm(realmId, openPage = false) {
     const nextRealm = realms.find((realm) => realm.id === realmId);
@@ -957,6 +1163,18 @@ export default function App() {
       />
 
       <section className="content-shell">
+        {showConsent && (
+          <ConsentGate
+            userEmail={userEmail}
+            setUserEmail={setUserEmail}
+            termsChanged={termsChanged && learnerReady}
+            onReady={() => {
+              setTermsChanged(false);
+              setLearnerVersion((version) => version + 1);
+            }}
+          />
+        )}
+        {!showConsent && (
         <AnimatePresence mode="wait">
           {currentPage === "home" && (
             <PageFrame pageId="home">
@@ -990,11 +1208,8 @@ export default function App() {
           {currentPage === "profile" && (
             <PageFrame pageId="profile">
               <PlaceholderPage title="Profile">
-                <p>
-                  Profile editor moves here next. Normal users will only see their own profile.
-                  Admin views stay gated through the Python access helpers.
-                </p>
-                <DataDeletionRequest userEmail={userEmail} />
+                <p>Signed in on this device as {userEmail}.</p>
+                <PrivacySettingsCard userEmail={userEmail} onDeleted={() => setLearnerVersion((v) => v + 1)} />
               </PlaceholderPage>
             </PageFrame>
           )}
@@ -1051,6 +1266,7 @@ export default function App() {
             </PageFrame>
           )}
         </AnimatePresence>
+        )}
       </section>
     </main>
   );

@@ -38,6 +38,7 @@ from typing import Dict, List, Optional
 
 import growth_engine
 import knowledge_graph
+from security.learner_privacy import decrypt_text, encrypt_text
 
 DEFAULT_DB_PATH = Path("runtime/learning/opendoor_learning.sqlite3")
 
@@ -126,13 +127,14 @@ def _row_to_misconception(row: sqlite3.Row) -> Misconception:
         id=row["id"],
         user_id=row["user_id"],
         concept_id=row["concept_id"],
-        description=row["description"],
+        # Notes about what a learner got wrong are encrypted at rest.
+        description=decrypt_text(row["description"]),
         status=row["status"],
         source_event_id=row["source_event_id"],
         first_detected_at=row["first_detected_at"],
         last_confirmed_at=row["last_confirmed_at"],
         resolved_at=row["resolved_at"],
-        resolution_note=row["resolution_note"],
+        resolution_note=decrypt_text(row["resolution_note"]),
     )
 
 
@@ -167,7 +169,7 @@ def record_misconception(
             (clean_user_id, clean_concept_id),
         ).fetchall()
 
-        existing = next((row for row in active_rows if _normalize(row["description"]) == target_key), None)
+        existing = next((row for row in active_rows if _normalize(decrypt_text(row["description"])) == target_key), None)
 
         if existing:
             connection.execute(
@@ -182,7 +184,7 @@ def record_misconception(
                 INSERT INTO misconceptions (user_id, concept_id, description, source_event_id)
                 VALUES (?, ?, ?, ?);
                 """,
-                (clean_user_id, clean_concept_id, clean_description, source_event_id),
+                (clean_user_id, clean_concept_id, encrypt_text(clean_description), source_event_id),
             )
             connection.commit()
             row_id = cursor.lastrowid
@@ -241,7 +243,7 @@ def resolve_misconception(
             SET status = 'resolved', resolved_at = CURRENT_TIMESTAMP, resolution_note = ?
             WHERE id = ? AND user_id = ? AND status = 'active';
             """,
-            (resolution_note, misconception_id, clean_user_id),
+            (encrypt_text(resolution_note), misconception_id, clean_user_id),
         )
         connection.commit()
 

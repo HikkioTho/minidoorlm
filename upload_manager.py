@@ -62,7 +62,10 @@ def read_text_preview(path: Path, max_chars: int = 2500) -> str:
 
 def save_uploaded_file(uploaded_file, owner_email: str = "") -> SavedUpload:
     config = get_beta_config()
-    owner_label = sanitize_filename((owner_email or "local_beta_user").lower().replace("@", "_at_"))
+    # Folder named by the pseudonymous learner id, not the email.
+    from security.learner_privacy import learner_id
+
+    owner_label = learner_id(owner_email or "local_beta_user")
     owner_upload_dir = config.upload_dir / owner_label
     owner_upload_dir.mkdir(parents=True, exist_ok=True)
 
