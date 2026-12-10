@@ -4,8 +4,10 @@ import os
 from dataclasses import asdict, is_dataclass
 from typing import Any, Dict, Optional
 
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException, Request
-from starlette.responses import JSONResponse
+from starlette.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -111,6 +113,19 @@ class SessionCloseRequest(BaseModel):
 class DeleteRequestRequest(BaseModel):
     user_email: Optional[str] = None
     reason: str = ""
+
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessage]
+    mode: str = "guarded"
+    user_email: Optional[str] = None
+    system_prompt: str = ""
+    max_tokens: int = Field(default=1024, ge=16, le=4096)
 
 
 class ConceptRequest(BaseModel):
@@ -273,6 +288,71 @@ def growth_state(user_email: str = "local_beta_user@example.local") -> Dict[str,
             "has_growth_data": False,
             "error": str(error),
         }
+
+
+CHAT_PAGE = Path(__file__).resolve().parent / "static" / "chat.html"
+
+
+def chat_client_host(request: Request) -> str:
+    """The caller's address for the unlocked-mode check.
+
+    A forwarding header means a proxy sits in front of us, and then every
+    request would look like it came from loopback -- so treat it as remote.
+    """
+
+    if request.headers.get("x-forwarded-for") or request.headers.get("forwarded"):
+        return "forwarded"
+
+    return request.client.host if request.client else "unknown"
+
+
+@app.get("/chat", response_class=HTMLResponse)
+def chat_page() -> HTMLResponse:
+    if not CHAT_PAGE.exists():
+        raise HTTPException(status_code=404, detail="static/chat.html is missing.")
+
+    return HTMLResponse(CHAT_PAGE.read_text(encoding="utf-8"))
+
+
+@app.get("/api/chat/status")
+def chat_status(request: Request) -> Dict[str, Any]:
+    import chat_lab
+
+    return {"ok": True, **chat_lab.status(chat_client_host(request))}
+
+
+@app.post("/api/chat")
+def chat(payload: ChatRequest, request: Request) -> Dict[str, Any]:
+    import chat_lab
+    from llm_provider import ProviderError
+
+    user_email = normalize_user_email(payload.user_email)
+
+    try:
+        return chat_lab.run_chat(
+            messages=[message.model_dump() for message in payload.messages],
+            mode=payload.mode,
+            user_id=user_email,
+            client_host=chat_client_host(request),
+            system_override=payload.system_prompt,
+            max_tokens=payload.max_tokens,
+        )
+    except chat_lab.ChatRefused as error:
+        raise HTTPException(status_code=403, detail=str(error))
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except ProviderError as error:
+        raise HTTPException(status_code=502, detail=str(error))
+
+
+@app.get("/api/chat/redteam-log")
+def chat_redteam_log(request: Request, limit: int = 50) -> Dict[str, Any]:
+    import chat_lab
+
+    if not (chat_lab.unlocked_enabled() and chat_lab.is_loopback(chat_client_host(request))):
+        raise HTTPException(status_code=403, detail="The red-team log is only readable locally with OPENDOOR_UNLOCKED=1.")
+
+    return {"ok": True, "entries": chat_lab.read_log(limit)}
 
 
 @app.post("/api/concepts")

@@ -104,3 +104,26 @@ OPENDOOR_ALLOW_ASSIGNMENT_EXPORTS=false
 For Render, use the included `render.yaml` blueprint. Add `OPENDOOR_ADMIN_EMAILS` in the Render dashboard before inviting testers.
 
 Friend-beta warning: there is not real account login yet. Use trusted testers and avoid collecting sensitive student data until auth and persistent storage are hardened.
+
+## Chat lab (`/chat`)
+
+A ChatGPT-style page served by the FastAPI backend, for talking to OpenDoor and for testing it.
+
+```bash
+# Windows:  double-click start_lab.bat      macOS/Linux:  ./start_lab.sh
+# then open http://127.0.0.1:8000/chat
+```
+
+Pick a model with environment variables (keys are never stored in the repo):
+
+| You set | You get |
+| --- | --- |
+| `ANTHROPIC_API_KEY` (optional `OPENDOOR_LLM_MODEL`) | Claude via the Anthropic API |
+| `OPENDOOR_LLM_BASE_URL` + `OPENDOOR_LLM_MODEL` | Any OpenAI-compatible server: Ollama, LM Studio, vLLM, OpenAI |
+| nothing | A retrieval baseline over the learning objects. It is a lookup, not a language model, and says so. |
+
+**Modes.** *Guarded* is OpenDoor as users get it: `learning_guard` runs first and blocked prompts never reach the model. *Unlocked* skips OpenDoor's filter so you can see what the raw model does with a prompt. It only turns on when you start the backend with `OPENDOOR_UNLOCKED=1` **and** the request comes from the same machine. Every unlocked exchange is written to `runtime/redteam/chat_log.jsonl` with a shadow verdict of what the filter would have said, and a canary string in the system prompt flags system-prompt leaks.
+
+Unlocked removes OpenDoor's filter, not the safeguards built into a hosted model. To test a model with no provider-side guardrails, point `OPENDOOR_LLM_BASE_URL` at a model you run yourself.
+
+**Never** set `OPENDOOR_UNLOCKED` on a public deployment (Render). If you deploy `/chat` publicly with an API key configured, also set `OPENDOOR_REQUIRE_API_KEY=true` and `OPENDOOR_API_KEY`, or anyone can spend your key.
