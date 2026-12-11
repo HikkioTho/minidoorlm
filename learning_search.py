@@ -44,6 +44,21 @@ STOPWORDS = {
 }
 
 
+# Words that say what the learner wants to do, not what the topic is.
+# They still add to a score, but a match on them alone is not a match:
+# "how do I start skiing" must not land on a card that says "Start with
+# the sound system". OpenDoor must never pretend it knows a topic.
+GENERIC_TERMS = {
+    "start", "starting", "started", "begin", "beginning", "beginner", "basics", "basic",
+    "learn", "learning", "teach", "explain", "understand", "know", "get", "getting",
+    "make", "making", "work", "works", "use", "using", "need", "want", "help",
+    "good", "best", "first", "way", "ways", "thing", "things", "about", "my", "you",
+    "your", "we", "our", "they", "some", "any", "more", "much", "many", "very", "just",
+    "like", "really", "please", "tell", "show", "give", "simple", "easy", "intro",
+    "introduction", "guide", "tips", "career", "practice",
+}
+
+
 SPELLING_FIXES = {
     "whats": "what is",
     "what's": "what is",
@@ -93,6 +108,15 @@ def score_text(query: str, target: str) -> float:
     score = 0.0
     query_set = set(query_terms)
     target_set = set(target_terms)
+
+    # The query's topic words must appear in the target. If the query names
+    # a topic ("skiing") and none of its topic words match, it's a miss, no
+    # matter how many generic words ("start") line up.
+    # A query made only of generic words ("start", "help me learn") names no
+    # topic at all, so nothing can match it.
+    topic_terms = query_set - GENERIC_TERMS
+    if not topic_terms or not topic_terms.intersection(target_set):
+        return 0.0
 
     coverage = len(query_set.intersection(target_set)) / max(1, len(query_set))
     score += coverage * 5.0
