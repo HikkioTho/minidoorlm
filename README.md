@@ -77,30 +77,56 @@ streamlit run opendoor_clean.py --server.port 8503
 
 ## Friends beta deploy
 
-The fastest beta path is the Python Streamlit app:
+The deployed app is the React app plus its Python API, in one Docker service. The API serves the built React app from the same address, so learners' browsers only ever talk to OpenDoor.
+
+**Render:** create a Blueprint from this repo. `render.yaml` builds the `Dockerfile`, checks `/api/health`, and generates the two privacy secrets. After the first deploy:
+
+- Open `/api/health` and confirm `privacy.secrets_configured` is `true`.
+- Fill in `[OPERATOR NAME]`, `[CONTACT EMAIL]` and `[JURISDICTION]` in `policies/` before inviting anyone.
+- The free plan has no persistent disk, so accounts and saved progress reset on every deploy. For a real beta, use a paid plan and uncomment the `disk:` block in `render.yaml`.
+
+**Anywhere else with Docker:**
 
 ```bash
-streamlit run opendoor_beta.py
+docker build -t opendoor .
+docker run -p 8000:8000 -e OPENDOOR_PSEUDONYM_SECRET=... -e OPENDOOR_DATA_KEY=... -v opendoor-runtime:/app/runtime opendoor
 ```
 
-For Streamlit Community Cloud:
+The Streamlit app (`streamlit run opendoor_beta.py`) still works for local use, but don't deploy it publicly: it trusts whatever email is typed into it.
 
-- Repository: `HikkioTho/minidoorlm`
-- Branch: `main`
-- Main file: `opendoor_beta.py`
-- Python dependencies: `requirements.txt`
+## Chat lab (`/chat`)
 
-Recommended beta environment:
+A ChatGPT-style page served by the FastAPI backend, for talking to OpenDoor and for testing it.
 
-```text
-OPENDOOR_ENV=public_beta
-OPENDOOR_SHOW_DEBUG_ERRORS=false
-OPENDOOR_SHOW_ADMIN_DIAGNOSTICS=false
-OPENDOOR_LOCAL_ADMIN=false
-OPENDOOR_ADMIN_EMAILS=you@example.com
-OPENDOOR_ALLOW_ASSIGNMENT_EXPORTS=false
+```bash
+# Windows:  double-click start_lab.bat      macOS/Linux:  ./start_lab.sh
+# then open http://127.0.0.1:8000/chat
 ```
 
-For Render, use the included `render.yaml` blueprint. Add `OPENDOOR_ADMIN_EMAILS` in the Render dashboard before inviting testers.
+Pick a model with environment variables (keys are never stored in the repo):
 
-Friend-beta warning: there is not real account login yet. Use trusted testers and avoid collecting sensitive student data until auth and persistent storage are hardened.
+| You set | You get |
+| --- | --- |
+| `ANTHROPIC_API_KEY` (optional `OPENDOOR_LLM_MODEL`) | Claude via the Anthropic API |
+| `OPENDOOR_LLM_BASE_URL` + `OPENDOOR_LLM_MODEL` | Any OpenAI-compatible server: Ollama, LM Studio, vLLM, OpenAI |
+| nothing | A retrieval baseline over the learning objects. It is a lookup, not a language model, and says so. |
+
+**Modes.** *Guarded* is OpenDoor as users get it: `learning_guard` runs first and blocked prompts never reach the model. *Unlocked* skips OpenDoor's filter so you can see what the raw model does with a prompt. It only turns on when you start the backend with `OPENDOOR_UNLOCKED=1` **and** the request comes from the same machine. Every unlocked exchange is written to `runtime/redteam/chat_log.jsonl` with a shadow verdict of what the filter would have said, and a canary string in the system prompt flags system-prompt leaks.
+
+Unlocked removes OpenDoor's filter, not the safeguards built into a hosted model. To test a model with no provider-side guardrails, point `OPENDOOR_LLM_BASE_URL` at a model you run yourself.
+
+**Never** set `OPENDOOR_UNLOCKED` on a public deployment (Render). If you deploy `/chat` publicly with an API key configured, also set `OPENDOOR_REQUIRE_API_KEY=true` and `OPENDOOR_API_KEY`, or anyone can spend your key.
+
+## Learner privacy
+
+Learners tell OpenDoor what they don't know, so their data is private by default. `security/learner_privacy.py` enforces it:
+
+- **Device keys.** The first device to set up an email (after accepting the Terms) gets a key. The API opens that learner's data only with it, so typing someone else's email gets nothing. An admin can reset a lost device: `python -m security.learner_privacy reset EMAIL`.
+- **No emails at rest.** Data is stored under an HMAC of the email. Every log line passes through `scrub_emails`.
+- **Encrypted text.** Session summaries, mistake notes and Streamlit profiles are encrypted with `OPENDOOR_DATA_KEY`.
+- **Opt-in memory.** Nothing about a learner's progress is saved unless they turn on "Remember my progress". Turning it off erases what was saved.
+- **Retention.** Learning data is erased after 30/90/180/365 days of inactivity (learner's choice, default 180). Run `python -m security.learner_privacy purge` on a schedule; the API also purges hourly on traffic.
+- **Export and erase** from the Profile page, immediately, with no admin step.
+- **No third parties** in the pages: fonts are self-hosted, no analytics.
+
+Set `OPENDOOR_PSEUDONYM_SECRET` and `OPENDOOR_DATA_KEY` in production and never change them. `/api/health` reports `privacy.secrets_configured`. The Terms and Privacy Policy are in `policies/` (served at `/terms` and `/privacy`) and are drafts that need a lawyer's review before a public launch.

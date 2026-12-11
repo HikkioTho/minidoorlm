@@ -113,6 +113,12 @@ def apply_security_headers(response: Response) -> None:
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     response.headers.setdefault("Cross-Origin-Resource-Policy", "same-site")
     response.headers.setdefault("Cache-Control", "no-store")
+    # HSTS only matters once this is actually served over HTTPS (Render/
+    # production). It's harmless locally over HTTP since browsers ignore
+    # Strict-Transport-Security on non-HTTPS responses.
+    response.headers.setdefault(
+        "Strict-Transport-Security", "max-age=63072000; includeSubDomains"
+    )
 
 
 def enforce_content_length(request: Request, config: ApiSecurityConfig) -> None:

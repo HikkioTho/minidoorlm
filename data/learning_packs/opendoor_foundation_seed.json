@@ -243,7 +243,7 @@
         "HTTP basics"
       ],
       "unlocks": [
-        "FastAPI",
+        "qa_fastapi",
         "frontend backend split"
       ],
       "misconceptions": [
@@ -499,7 +499,7 @@
       ],
       "unlocks": [
         "food webs",
-        "cellular respiration"
+        "biology.cellular_respiration.concept_seed.v1"
       ],
       "misconceptions": [
         "Plants do not get most of their mass from soil; carbon dioxide matters."
@@ -753,7 +753,7 @@
         "basic study habits"
       ],
       "unlocks": [
-        "spaced repetition",
+        "qa_spaced_repetition",
         "exam prep"
       ],
       "misconceptions": [
@@ -792,7 +792,7 @@
         "spaced review"
       ],
       "prerequisites": [
-        "active recall"
+        "qa_study_active_recall"
       ],
       "unlocks": [
         "retention planning"

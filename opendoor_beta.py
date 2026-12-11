@@ -1,5 +1,6 @@
 import html
 import os
+from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -1691,11 +1692,49 @@ def show_latest_session_snapshot():
             st.write(f"**Strong spots:** {', '.join(snapshot.strong_spots)}")
 
 
+def require_terms_acceptance() -> bool:
+    """Show the Terms and Privacy Policy and stop until they're accepted.
+
+    Acceptance is kept in this browser session only, so nothing about the
+    visitor is written down just for agreeing.
+    """
+
+    from security.learner_privacy import TERMS_VERSION
+
+    if st.session_state.get("accepted_terms_version") == TERMS_VERSION:
+        return True
+
+    policy_dir = Path(__file__).resolve().parent / "policies"
+    st.subheader("Before you start")
+    st.write(
+        "OpenDoor treats what you're learning, and what you're still unsure about, as private. "
+        "Please read these, then agree to continue."
+    )
+    with st.expander("Privacy Policy"):
+        st.markdown((policy_dir / "privacy_policy.md").read_text(encoding="utf-8"))
+    with st.expander("Terms of Service"):
+        st.markdown((policy_dir / "terms_of_service.md").read_text(encoding="utf-8"))
+
+    agreed = st.checkbox(
+        "I've read and agree to the Terms of Service and Privacy Policy. I'm 13 or older, "
+        "and if I'm under 18 a parent or guardian agrees too."
+    )
+    if st.button("Continue", disabled=not agreed, type="primary"):
+        st.session_state["accepted_terms_version"] = TERMS_VERSION
+        st.rerun()
+
+    return False
+
+
 def main():
     init_state()
     inject_clean_css()
     inject_global_theme()
     show_app_header()
+
+    if not require_terms_acceptance():
+        return
+
     show_health_check()
 
     page = show_sidebar()

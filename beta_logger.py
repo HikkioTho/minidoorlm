@@ -17,10 +17,13 @@ def write_jsonl(filename: str, payload: Dict[str, Any]) -> Path:
     log_dir = ensure_log_dir()
     path = log_dir / filename
 
-    event = {
+    # Emails never reach the log: each becomes its pseudonymous learner id.
+    from security.learner_privacy import scrub_emails
+
+    event = scrub_emails({
         "timestamp": datetime.now(timezone.utc).isoformat(),
         **payload,
-    }
+    })
 
     with path.open("a", encoding="utf-8") as file:
         file.write(json.dumps(event, ensure_ascii=False) + "\n")

@@ -72,6 +72,10 @@ def write_audit_event(event_type, actor, status, message, metadata=None) -> Path
         "message": str(message or ""),
         "metadata": _sanitize(metadata or {}),
     }
+    # Emails never reach the log: each becomes its pseudonymous learner id.
+    from security.learner_privacy import scrub_emails
+
+    event = scrub_emails(event)
     with path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(event, sort_keys=True) + "\n")
     return path

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpen,
@@ -17,11 +17,24 @@ import {
   API_OFFLINE_MESSAGE,
   askQuickAnswer,
   buildLesson,
+  closeSession,
   getApiHealth,
+  getGrowthState,
   getHomeState,
   hasConfiguredApiKey,
+  MOCK_MODE,
+  acceptNewTerms,
+  claimLearner,
+  deleteMyData,
+  exportMyData,
+  getLegalVersions,
+  getPrivacySettings,
+  forgetLearnerKey,
+  hasLearnerKey,
+  legalUrl,
   reviewHomework,
   sendFeedback,
+  updatePrivacySettings,
 } from "./api.js";
 
 const realms = [
@@ -98,6 +111,35 @@ const branchPaths = {
   homework: "M 600 600 C 710 535, 825 475, 910 405",
   challenge: "M 600 620 C 720 625, 790 595, 828 516",
 };
+
+// Realm status comes from /api/growth/state's `realms`, which the backend
+// computes from real evidence per realm (homework mastery, reviews due,
+// weak spots, concepts in flower). A realm with no evidence keeps its
+// static label instead of showing a made-up number.
+function realmStatusLabel(realm, growthState) {
+  return growthState?.realms?.[realm.id]?.label || realm.short;
+}
+
+const SNAPSHOT_SUMMARY_CHARS = 1500;
+
+function summarizeResult(result) {
+  if (!result) return "";
+  return String(result.answer || result.formatted || result.message || "").slice(0, SNAPSHOT_SUMMARY_CHARS);
+}
+
+function firstNextAction(result) {
+  if (!result || !Array.isArray(result.next_actions) || !result.next_actions.length) return "";
+  return String(result.next_actions[0]).slice(0, 300);
+}
+
+function snapshotFromActivity(activity) {
+  return {
+    activeTopic: String(activity.topic).slice(0, 500),
+    lastSummary: summarizeResult(activity.result),
+    nextBestAction: firstNextAction(activity.result),
+    recentEvents: [`user (${activity.mode}): ${activity.topic}`.slice(0, 300)],
+  };
+}
 
 const navItems = [
   { id: "home", label: "Home", icon: Home },
@@ -231,6 +273,8 @@ function Sidebar({
         </div>
       </div>
 
+      <PreviewModeBadge />
+
       <label className="side-section">
         <span className="tiny-label">Current user</span>
         <input
@@ -304,6 +348,24 @@ function FriendBetaBanner() {
   );
 }
 
+function ResumeBanner({ homeState }) {
+  if (!homeState?.has_previous_session) return null;
+
+  return (
+    <motion.aside
+      className="resume-banner"
+      initial="hidden"
+      transition={{ duration: 0.3, ease: "easeOut" }}
+      variants={fadeUp}
+      viewport={sectionViewport}
+      whileInView="visible"
+    >
+      <strong>Welcome back</strong>
+      <span>{homeState.resume_message}</span>
+    </motion.aside>
+  );
+}
+
 function PageIntro() {
   return (
     <motion.section
@@ -320,7 +382,7 @@ function PageIntro() {
   );
 }
 
-function YggdrasilHero({ selectedRealmId, selectRealm }) {
+function YggdrasilHero({ selectedRealmId, selectRealm, growthState }) {
   return (
     <motion.section
       animate="visible"
@@ -330,24 +392,7 @@ function YggdrasilHero({ selectedRealmId, selectRealm }) {
       transition={{ duration: 0.42, ease: "easeOut" }}
       variants={fadeUp}
     >
-      <div className="space-layer" />
-      <div className="cosmic-ring" />
-      <div className="particle-orb" />
-
       <svg className="world-tree-svg" viewBox="0 0 1200 760" aria-hidden="true">
-        <defs>
-          <linearGradient id="livingTrunk" x1="0%" x2="100%" y1="0%" y2="100%">
-            <stop offset="0%" stopColor="#f5d8c4" />
-            <stop offset="45%" stopColor="#b083c4" />
-            <stop offset="100%" stopColor="#4b3175" />
-          </linearGradient>
-          <linearGradient id="rootGlow" x1="0%" x2="100%" y1="0%" y2="0%">
-            <stop offset="0%" stopColor="#5b4b6f" />
-            <stop offset="50%" stopColor="#dfc3c0" />
-            <stop offset="100%" stopColor="#7d58ff" />
-          </linearGradient>
-        </defs>
-
         <path className="root-path" d="M 600 655 C 480 682, 334 692, 160 722" />
         <path className="root-path" d="M 600 655 C 720 690, 880 690, 1060 724" />
         <path className="root-path" d="M 600 650 C 520 718, 400 738, 274 746" />
@@ -412,7 +457,7 @@ function YggdrasilHero({ selectedRealmId, selectRealm }) {
             <span>
               <small>{realm.realm}</small>
               <strong>{realm.title}</strong>
-              <em>{realm.short}</em>
+              <em>{realmStatusLabel(realm, growthState)}</em>
             </span>
           </motion.button>
         );
@@ -421,8 +466,9 @@ function YggdrasilHero({ selectedRealmId, selectRealm }) {
   );
 }
 
-function SelectedDoorPanel({ selectedRealm, selectRealm }) {
+function SelectedDoorPanel({ selectedRealm, selectRealm, growthState }) {
   const Icon = selectedRealm.icon;
+  const statusLabel = realmStatusLabel(selectedRealm, growthState);
 
   return (
     <AnimatePresence mode="wait">
@@ -445,7 +491,7 @@ function SelectedDoorPanel({ selectedRealm, selectRealm }) {
         </h2>
         <p>{selectedRealm.detail}</p>
         <div className="chips">
-          <span>{selectedRealm.short}</span>
+          <span>{statusLabel}</span>
           <span>Adaptive</span>
           <span>Recommended</span>
         </div>
@@ -472,7 +518,7 @@ function SelectedDoorPanel({ selectedRealm, selectRealm }) {
   );
 }
 
-function StartHere({ userEmail, selectedMode, setSelectedMode }) {
+function StartHere({ userEmail, selectedMode, setSelectedMode, onActivity }) {
   const [message, setMessage] = useState("");
   const [goal, setGoal] = useState("");
   const [level, setLevel] = useState("Beginner");
@@ -504,13 +550,22 @@ function StartHere({ userEmail, selectedMode, setSelectedMode }) {
     setResult(null);
 
     try {
+      let outcome;
+
       if (selectedMode === "lesson") {
-        setResult(await buildLesson(cleanMessage, level, goal, userEmail));
+        outcome = await buildLesson(cleanMessage, level, goal, userEmail);
       } else if (selectedMode === "homework") {
-        setResult(await reviewHomework(goal || cleanMessage, cleanMessage, userEmail));
+        outcome = await reviewHomework(goal || cleanMessage, cleanMessage, userEmail);
       } else {
-        setResult(await askQuickAnswer(cleanMessage, userEmail));
+        outcome = await askQuickAnswer(cleanMessage, userEmail);
       }
+
+      setResult(outcome);
+      onActivity?.({
+        topic: goal || cleanMessage,
+        mode: selectedMode,
+        result: outcome,
+      });
     } catch (error) {
       const actionLabel =
         selectedMode === "lesson"
@@ -715,20 +770,240 @@ function HomePage({
   selectedMode,
   setSelectedMode,
   userEmail,
+  homeState,
+  growthState,
+  onActivity,
 }) {
   return (
     <>
       <PageIntro />
       <FriendBetaBanner />
-      <YggdrasilHero selectedRealmId={selectedRealmId} selectRealm={selectRealm} />
-      <SelectedDoorPanel selectedRealm={selectedRealm} selectRealm={selectRealm} />
+      <ResumeBanner homeState={homeState} />
+      <YggdrasilHero selectedRealmId={selectedRealmId} selectRealm={selectRealm} growthState={growthState} />
+      <SelectedDoorPanel selectedRealm={selectedRealm} selectRealm={selectRealm} growthState={growthState} />
       <StartHere
         userEmail={userEmail}
         selectedMode={selectedMode}
         setSelectedMode={setSelectedMode}
+        onActivity={onActivity}
       />
       <ScrollSectionPreviews />
     </>
+  );
+}
+
+function PreviewModeBadge() {
+  if (!MOCK_MODE) return null;
+
+  return (
+    <div className="preview-mode-badge" role="status">
+      Design preview — illustrative data, not a live account
+    </div>
+  );
+}
+
+// Shown before first use on this device, and again when the terms change.
+// Nothing about the learner is stored until they accept, and progress
+// saving stays off unless they tick it.
+function ConsentGate({ userEmail, setUserEmail, onReady, termsChanged }) {
+  const [email, setEmail] = useState(userEmail);
+  const [agreed, setAgreed] = useState(false);
+  const [remember, setRemember] = useState(false);
+  const [status, setStatus] = useState("idle");
+  const [message, setMessage] = useState("");
+
+  async function start(event) {
+    event.preventDefault();
+    setStatus("working");
+    setMessage("");
+
+    try {
+      if (termsChanged) {
+        await acceptNewTerms(email);
+      } else {
+        const legal = await getLegalVersions();
+        await claimLearner(email, legal.terms_version, remember);
+      }
+      setUserEmail(email.trim().toLowerCase());
+      onReady();
+    } catch (error) {
+      setStatus("error");
+      setMessage(error?.userMessage || "Couldn't set up this device. Try again.");
+    }
+  }
+
+  return (
+    <section className="placeholder-page consent-gate">
+      <span className="tiny-label">{termsChanged ? "Updated terms" : "Before you start"}</span>
+      <h2>{termsChanged ? "Our Terms or Privacy Policy changed" : "Your learning stays yours"}</h2>
+      <ul className="consent-points">
+        <li>Only this device can open your learning data. Someone typing your email elsewhere gets nothing.</li>
+        <li>Your email isn't stored with your learning data, and notes about your mistakes are encrypted.</li>
+        <li>You can download or erase everything from your Profile page, any time.</li>
+      </ul>
+
+      <form onSubmit={start} className="consent-form">
+        {!termsChanged && (
+          <label className="side-section">
+            <span className="tiny-label">Your email</span>
+            <input
+              className="side-input"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </label>
+        )}
+
+        <label className="consent-check">
+          <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+          <span>
+            I've read and agree to the{" "}
+            <a href={legalUrl("/terms")} target="_blank" rel="noreferrer">Terms of Service</a> and{" "}
+            <a href={legalUrl("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a>. I'm 13 or older, and if
+            I'm under 18 a parent or guardian agrees too.
+          </span>
+        </label>
+
+        {!termsChanged && (
+          <label className="consent-check">
+            <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+            <span>
+              Remember my progress (optional). OpenDoor keeps what you practise and where you got stuck so it can pick up
+              where you left off. Leave this off and nothing about your learning is saved. You can change it later.
+            </span>
+          </label>
+        )}
+
+        <button className="primary-button" disabled={!agreed || status === "working"} type="submit">
+          {status === "working" ? "Setting up..." : termsChanged ? "Accept and continue" : "Start learning"}
+        </button>
+        {message && <p className="error-note">{message}</p>}
+      </form>
+    </section>
+  );
+}
+
+function PrivacySettingsCard({ userEmail, onDeleted }) {
+  const [settings, setSettings] = useState(null);
+  const [message, setMessage] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getPrivacySettings(userEmail)
+      .then(setSettings)
+      .catch((error) => setMessage(error?.userMessage || "Couldn't load your privacy settings."));
+  }, [userEmail]);
+
+  async function change(changes) {
+    if (changes.remember_progress === false && !window.confirm(
+      "Turn off progress saving? Everything OpenDoor has saved about your learning will be erased now.",
+    )) {
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const response = await updatePrivacySettings(userEmail, changes);
+      setSettings((current) => ({ ...current, ...changes }));
+      setMessage(response.message || "Saved.");
+    } catch (error) {
+      setMessage(error?.userMessage || "Couldn't save that setting.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function download() {
+    setBusy(true);
+    try {
+      const response = await exportMyData(userEmail);
+      const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "opendoor-my-data.json";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      setMessage("Downloaded everything OpenDoor stores about you.");
+    } catch (error) {
+      setMessage(error?.userMessage || "Couldn't prepare your download.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function eraseEverything() {
+    setBusy(true);
+    try {
+      await deleteMyData(userEmail);
+      onDeleted();
+    } catch (error) {
+      setMessage(error?.userMessage || "Couldn't erase your data. Try again.");
+      setBusy(false);
+    }
+  }
+
+  if (!settings) {
+    return (
+      <div className="data-deletion-card">
+        <span className="tiny-label">Privacy</span>
+        <p>{message || "Loading your privacy settings..."}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="data-deletion-card privacy-card">
+      <span className="tiny-label">Privacy</span>
+
+      <label className="consent-check">
+        <input
+          type="checkbox"
+          checked={settings.remember_progress}
+          disabled={busy}
+          onChange={(event) => change({ remember_progress: event.target.checked })}
+        />
+        <span>Remember my progress between visits. Turning this off erases what's saved.</span>
+      </label>
+
+      <label className="side-section">
+        <span className="tiny-label">Erase my learning history if I don't use OpenDoor for</span>
+        <select
+          disabled={busy}
+          value={settings.retention_days}
+          onChange={(event) => change({ retention_days: Number(event.target.value) })}
+        >
+          {(settings.retention_choices || [30, 90, 180, 365]).map((days) => (
+            <option key={days} value={days}>{days} days</option>
+          ))}
+        </select>
+      </label>
+
+      <div className="mode-row">
+        <button className="secondary-button" disabled={busy} onClick={download} type="button">
+          Download my data
+        </button>
+        {!confirmDelete ? (
+          <button className="secondary-button" disabled={busy} onClick={() => setConfirmDelete(true)} type="button">
+            Erase everything
+          </button>
+        ) : (
+          <button className="secondary-button danger-button" disabled={busy} onClick={eraseEverything} type="button">
+            Yes, erase it all now
+          </button>
+        )}
+      </div>
+      {confirmDelete && (
+        <p className="error-note">This erases your learning history and this device's key straight away. It can't be undone.</p>
+      )}
+      {message && <p className="source-note">{message}</p>}
+      <p className="source-note">
+        <a href={legalUrl("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a> ·{" "}
+        <a href={legalUrl("/terms")} target="_blank" rel="noreferrer">Terms of Service</a>
+      </p>
+    </div>
   );
 }
 
@@ -748,10 +1023,38 @@ export default function App() {
   const [selectedMode, setSelectedMode] = useState("quick");
   const [userEmail, setUserEmail] = useState("local_beta_user@example.local");
   const [homeState, setHomeState] = useState(null);
+  const [growthState, setGrowthState] = useState(null);
+  const [lastActivity, setLastActivity] = useState(null);
   const [apiStatus, setApiStatus] = useState(defaultApiStatus);
+  const [learnerVersion, setLearnerVersion] = useState(0);
+  const [termsChanged, setTermsChanged] = useState(false);
 
   const selectedRealm =
     realms.find((realm) => realm.id === selectedRealmId) || realms[1];
+
+  // Save the session snapshot when the tab is closed or reloaded, not only
+  // when "new session" is clicked, so the next visit can resume. keepalive
+  // lets the request finish after the page is gone. Refs hold the latest
+  // values for the listener; savedActivityRef stops saving the same
+  // activity twice.
+  const lastActivityRef = useRef(null);
+  const userEmailRef = useRef(userEmail);
+  const savedActivityRef = useRef(null);
+  lastActivityRef.current = lastActivity;
+  userEmailRef.current = userEmail;
+
+  useEffect(() => {
+    function saveOnLeave() {
+      const activity = lastActivityRef.current;
+      if (!activity?.topic || savedActivityRef.current === activity) return;
+
+      savedActivityRef.current = activity;
+      closeSession(userEmailRef.current, snapshotFromActivity(activity), { keepalive: true }).catch(() => {});
+    }
+
+    window.addEventListener("pagehide", saveOnLeave);
+    return () => window.removeEventListener("pagehide", saveOnLeave);
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -769,16 +1072,45 @@ export default function App() {
     };
   }, []);
 
+  // learnerVersion changes after setup or erasure, so the key check reruns.
+  const learnerReady = hasLearnerKey(userEmail) && learnerVersion >= 0;
+  const showConsent = !MOCK_MODE && (!learnerReady || termsChanged);
+
   useEffect(() => {
+    if (!learnerReady) {
+      setHomeState(null);
+      setGrowthState(null);
+      return;
+    }
+
     getHomeState(userEmail)
-      .then(setHomeState)
-      .catch(() => {
+      .then((state) => {
+        setTermsChanged(false);
+        setHomeState(state);
+      })
+      .catch((error) => {
+        if (error?.status === 428) {
+          setTermsChanged(true);
+          return;
+        }
+        if (error?.status === 401) {
+          // The account no longer exists on the server (erased or reset):
+          // drop the stale key so the learner can set up again.
+          forgetLearnerKey(userEmail);
+          setLearnerVersion((version) => version + 1);
+          return;
+        }
         setHomeState({
-          profile_status: "API offline",
+          profile_status: error?.status === "offline" ? "API offline" : "Can't open this learner",
           current_realm: "Midgard",
+          has_previous_session: false,
         });
       });
-  }, [userEmail]);
+
+    getGrowthState(userEmail)
+      .then(setGrowthState)
+      .catch(() => setGrowthState(null));
+  }, [userEmail, learnerReady, learnerVersion]);
 
   function selectRealm(realmId, openPage = false) {
     const nextRealm = realms.find((realm) => realm.id === realmId);
@@ -795,8 +1127,26 @@ export default function App() {
     setCurrentPage(pageId);
   }
 
-  function startNewSession() {
+  function recordActivity(activity) {
+    setLastActivity(activity);
+  }
+
+  async function startNewSession() {
+    if (lastActivity?.topic && savedActivityRef.current !== lastActivity) {
+      try {
+        await closeSession(userEmail, snapshotFromActivity(lastActivity));
+        savedActivityRef.current = lastActivity;
+      } catch (error) {
+        // Best-effort: a learner should always be able to start a fresh
+        // session, even if the API is offline right now.
+      }
+    }
+
     sendFeedback("new_session_started", "React shell requested a new session.", null, userEmail).catch(() => {});
+
+    setLastActivity(null);
+    getHomeState(userEmail).then(setHomeState).catch(() => {});
+    getGrowthState(userEmail).then(setGrowthState).catch(() => {});
   }
 
   return (
@@ -813,6 +1163,18 @@ export default function App() {
       />
 
       <section className="content-shell">
+        {showConsent && (
+          <ConsentGate
+            userEmail={userEmail}
+            setUserEmail={setUserEmail}
+            termsChanged={termsChanged && learnerReady}
+            onReady={() => {
+              setTermsChanged(false);
+              setLearnerVersion((version) => version + 1);
+            }}
+          />
+        )}
+        {!showConsent && (
         <AnimatePresence mode="wait">
           {currentPage === "home" && (
             <PageFrame pageId="home">
@@ -823,6 +1185,9 @@ export default function App() {
                 selectedMode={selectedMode}
                 setSelectedMode={setSelectedMode}
                 userEmail={userEmail}
+                homeState={homeState}
+                growthState={growthState}
+                onActivity={recordActivity}
               />
             </PageFrame>
           )}
@@ -830,7 +1195,12 @@ export default function App() {
           {currentPage === "chat" && (
             <PageFrame pageId="chat">
               <PlaceholderPage title="Chat">
-                <StartHere userEmail={userEmail} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />
+                <StartHere
+                  userEmail={userEmail}
+                  selectedMode={selectedMode}
+                  setSelectedMode={setSelectedMode}
+                  onActivity={recordActivity}
+                />
               </PlaceholderPage>
             </PageFrame>
           )}
@@ -838,10 +1208,8 @@ export default function App() {
           {currentPage === "profile" && (
             <PageFrame pageId="profile">
               <PlaceholderPage title="Profile">
-                <p>
-                  Profile editor moves here next. Normal users will only see their own profile.
-                  Admin views stay gated through the Python access helpers.
-                </p>
+                <p>Signed in on this device as {userEmail}.</p>
+                <PrivacySettingsCard userEmail={userEmail} onDeleted={() => setLearnerVersion((v) => v + 1)} />
               </PlaceholderPage>
             </PageFrame>
           )}
@@ -849,7 +1217,12 @@ export default function App() {
           {currentPage === "study" && (
             <PageFrame pageId="study">
               <PlaceholderPage title="Study Path">
-                <StartHere userEmail={userEmail} selectedMode={selectedMode} setSelectedMode={setSelectedMode} />
+                <StartHere
+                  userEmail={userEmail}
+                  selectedMode={selectedMode}
+                  setSelectedMode={setSelectedMode}
+                  onActivity={recordActivity}
+                />
               </PlaceholderPage>
             </PageFrame>
           )}
@@ -893,6 +1266,7 @@ export default function App() {
             </PageFrame>
           )}
         </AnimatePresence>
+        )}
       </section>
     </main>
   );

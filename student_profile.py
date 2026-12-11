@@ -42,29 +42,49 @@ def clean_topic_list(raw_value: str) -> List[str]:
     return cleaned
 
 
-def profile_file_path(name: str) -> Path:
+def legacy_profile_file_path(name: str) -> Path:
+    """Where profiles were saved before encryption (readable name in the
+    file name). Only read, so older profiles still open; never written."""
+
     safe_name = "".join(
         char.lower() if char.isalnum() else "_"
         for char in name.strip()
     ).strip("_")
 
-    if not safe_name:
-        safe_name = "student"
+    return get_profile_dir() / f"{safe_name or 'student'}.json"
+
+
+def profile_file_path(name: str) -> Path:
+    """Profile files are named by a keyed hash of the profile name, so the
+    folder listing doesn't reveal who has a profile, and their contents
+    (goals, weak topics, owner email) are encrypted at rest."""
+
+    from security.learner_privacy import learner_id
 
     profile_dir = get_profile_dir()
     profile_dir.mkdir(parents=True, exist_ok=True)
 
-    return profile_dir / f"{safe_name}.json"
+    return profile_dir / f"{learner_id('profile:' + name.strip().lower())}.json"
+
+
+def _read_profile_payload(path: Path) -> dict:
+    from security.learner_privacy import decrypt_text
+
+    return json.loads(decrypt_text(path.read_text(encoding="utf-8")))
 
 
 def save_profile(profile: StudentProfile) -> Path:
     profile.updated_at = datetime.now(timezone.utc).isoformat()
 
+    from security.learner_privacy import encrypt_text
+
     path = profile_file_path(profile.name)
-    path.write_text(
-        json.dumps(asdict(profile), indent=2),
-        encoding="utf-8",
-    )
+    path.write_text(encrypt_text(json.dumps(asdict(profile))), encoding="utf-8")
+
+    # Saving re-encrypts a profile that still sits in the old plain file.
+    legacy_path = legacy_profile_file_path(profile.name)
+    if legacy_path.exists() and legacy_path != path:
+        legacy_path.unlink()
 
     return path
 
@@ -73,11 +93,12 @@ def load_profile(name: str) -> StudentProfile:
     path = profile_file_path(name)
 
     if not path.exists():
+        path = legacy_profile_file_path(name)
+
+    if not path.exists():
         raise FileNotFoundError("Profile not found.")
 
-    payload = json.loads(path.read_text(encoding="utf-8"))
-
-    return StudentProfile(**payload)
+    return StudentProfile(**_read_profile_payload(path))
 
 
 def list_profiles() -> List[str]:
@@ -88,7 +109,7 @@ def list_profiles() -> List[str]:
 
     for path in profile_dir.glob("*.json"):
         try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload = _read_profile_payload(path)
             names.append(payload.get("name", path.stem))
         except json.JSONDecodeError:
             continue

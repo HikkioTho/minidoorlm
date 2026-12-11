@@ -9,6 +9,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "dependencies": {
+    "@fontsource/space-mono": "^5.3.1",
     "@vitejs/plugin-react": "latest",
     "framer-motion": "^12.42.2",
     "lucide-react": "latest",
