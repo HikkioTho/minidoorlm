@@ -39,7 +39,15 @@ from security.app_security import (
 APP_NAME = "OpenDoor React API"
 SECURITY_CONFIG = get_api_security_config()
 
-app = FastAPI(title=APP_NAME)
+# The interactive API docs load scripts from a public CDN and list every
+# endpoint, so they're only on for local development.
+_LOCAL_DOCS = os.getenv("OPENDOOR_ENV", "public_beta").strip() in {"local", "development", "dev", "clean_lab"}
+app = FastAPI(
+    title=APP_NAME,
+    docs_url="/docs" if _LOCAL_DOCS else None,
+    redoc_url="/redoc" if _LOCAL_DOCS else None,
+    openapi_url="/openapi.json" if _LOCAL_DOCS else None,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1110,3 +1118,45 @@ def privacy_delete(payload: DeleteRequestRequest, request: Request) -> Dict[str,
         "deleted": counts,
         "message": "Everything OpenDoor stored about you has been erased, including this device's key.",
     }
+
+
+# ---------- React app (production) ----------
+# In production the API also serves the built React app from frontend/dist,
+# so the page and the API share one origin: no CORS, and the learner's
+# browser never talks to any other host.
+
+FRONTEND_DIST = Path(__file__).resolve().parent / "frontend" / "dist"
+
+# Only this origin, no third parties. 'unsafe-inline' styles are needed by
+# the animation library's inline style attributes; scripts stay 'self' only.
+SPA_CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+)
+
+
+def spa_response(path: Path):
+    from starlette.responses import FileResponse
+
+    response = FileResponse(path)
+    response.headers["Content-Security-Policy"] = SPA_CONTENT_SECURITY_POLICY
+    if path.name == "index.html":
+        response.headers["Cache-Control"] = "no-store"
+    else:
+        # Built assets have content hashes in their names, so they never change.
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return response
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+def serve_react_app(full_path: str):
+    if full_path.startswith("api/") or not (FRONTEND_DIST / "index.html").exists():
+        raise HTTPException(status_code=404, detail="Not found.")
+
+    requested = (FRONTEND_DIST / full_path).resolve()
+    if full_path and requested.is_file() and FRONTEND_DIST.resolve() in requested.parents:
+        return spa_response(requested)
+
+    # Any other path is a page inside the React app.
+    return spa_response(FRONTEND_DIST / "index.html")

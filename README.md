@@ -77,33 +77,22 @@ streamlit run opendoor_clean.py --server.port 8503
 
 ## Friends beta deploy
 
-The fastest beta path is the Python Streamlit app:
+The deployed app is the React app plus its Python API, in one Docker service. The API serves the built React app from the same address, so learners' browsers only ever talk to OpenDoor.
+
+**Render:** create a Blueprint from this repo. `render.yaml` builds the `Dockerfile`, checks `/api/health`, and generates the two privacy secrets. After the first deploy:
+
+- Open `/api/health` and confirm `privacy.secrets_configured` is `true`.
+- Fill in `[OPERATOR NAME]`, `[CONTACT EMAIL]` and `[JURISDICTION]` in `policies/` before inviting anyone.
+- The free plan has no persistent disk, so accounts and saved progress reset on every deploy. For a real beta, use a paid plan and uncomment the `disk:` block in `render.yaml`.
+
+**Anywhere else with Docker:**
 
 ```bash
-streamlit run opendoor_beta.py
+docker build -t opendoor .
+docker run -p 8000:8000 -e OPENDOOR_PSEUDONYM_SECRET=... -e OPENDOOR_DATA_KEY=... -v opendoor-runtime:/app/runtime opendoor
 ```
 
-For Streamlit Community Cloud:
-
-- Repository: `HikkioTho/minidoorlm`
-- Branch: `main`
-- Main file: `opendoor_beta.py`
-- Python dependencies: `requirements.txt`
-
-Recommended beta environment:
-
-```text
-OPENDOOR_ENV=public_beta
-OPENDOOR_SHOW_DEBUG_ERRORS=false
-OPENDOOR_SHOW_ADMIN_DIAGNOSTICS=false
-OPENDOOR_LOCAL_ADMIN=false
-OPENDOOR_ADMIN_EMAILS=you@example.com
-OPENDOOR_ALLOW_ASSIGNMENT_EXPORTS=false
-```
-
-For Render, use the included `render.yaml` blueprint. Add `OPENDOOR_ADMIN_EMAILS` in the Render dashboard before inviting testers.
-
-Friend-beta warning: there is not real account login yet. Use trusted testers and avoid collecting sensitive student data until auth and persistent storage are hardened.
+The Streamlit app (`streamlit run opendoor_beta.py`) still works for local use, but don't deploy it publicly: it trusts whatever email is typed into it.
 
 ## Chat lab (`/chat`)
 

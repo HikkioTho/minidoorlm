@@ -739,6 +739,7 @@ textarea {
 
 pre {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   overflow: auto;
   padding: var(--space-4);
   border-radius: var(--radius);
@@ -905,8 +906,10 @@ button:disabled {
 /* ---------- Responsive: tablet ---------- */
 
 @media (max-width: 1080px) {
+  /* minmax(0, 1fr), not 1fr: a plain 1fr column grows to fit its widest
+     content (a long answer line), pushing the page off a phone's screen. */
   .app-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .sidebar {

@@ -1,10 +1,14 @@
 services:
+  # OpenDoor: the React app and its Python API in one Docker service.
+  # The API serves the built app from the same address, so learners'
+  # browsers never contact any other host (see Dockerfile).
   - type: web
-    name: opendoor-beta
-    env: python
+    name: opendoor
+    runtime: docker
+    dockerfilePath: ./Dockerfile
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: streamlit run opendoor_beta.py --server.address 0.0.0.0 --server.port $PORT --server.headless true
+    healthCheckPath: /api/health
+    autoDeploy: true
     envVars:
       - key: OPENDOOR_ENV
         value: public_beta
@@ -15,10 +19,6 @@ services:
       - key: OPENDOOR_SHOW_ADMIN_DIAGNOSTICS
         value: false
       - key: OPENDOOR_LOCAL_ADMIN
-        value: false
-      - key: OPENDOOR_ALLOW_PROFILE_SAVING
-        value: true
-      - key: OPENDOOR_ALLOW_ASSIGNMENT_EXPORTS
         value: false
       - key: OPENDOOR_RUNTIME_DIR
         value: runtime
@@ -31,3 +31,13 @@ services:
         generateValue: true
       - key: OPENDOOR_DATA_KEY
         generateValue: true
+      # Never set OPENDOOR_UNLOCKED here: the chat lab's unlocked mode is
+      # for a local machine only.
+
+    # The free plan has no persistent disk: learner accounts and saved
+    # progress are wiped on every deploy or restart, and learners have to
+    # set up again. To keep them, switch to a paid plan and uncomment:
+    # disk:
+    #   name: opendoor-runtime
+    #   mountPath: /app/runtime
+    #   sizeGB: 1

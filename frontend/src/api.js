@@ -1,4 +1,8 @@
-export const API_BASE = import.meta.env.VITE_OPENDOOR_API || "http://127.0.0.1:8000";
+// Production builds talk to the same origin that served the page (the API
+// serves the built app), so no other host is ever contacted. Local dev
+// uses the separate Python server unless VITE_OPENDOOR_API says otherwise.
+export const API_BASE =
+  import.meta.env.VITE_OPENDOOR_API ?? (import.meta.env.PROD ? "" : "http://127.0.0.1:8000");
 export const API_OFFLINE_MESSAGE =
   "Python API is offline. Start it with: uvicorn backend_api:app --reload --port 8000";
 
