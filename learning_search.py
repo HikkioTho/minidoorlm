@@ -56,6 +56,10 @@ GENERIC_TERMS = {
     "your", "we", "our", "they", "some", "any", "more", "much", "many", "very", "just",
     "like", "really", "please", "tell", "show", "give", "simple", "easy", "intro",
     "introduction", "guide", "tips", "career", "practice",
+    # What kind of help, not what topic: "make homework about solar systems".
+    "homework", "assignment", "worksheet", "quiz", "test", "questions", "question",
+    "problems", "exercises", "exercise", "lesson", "lessons", "study", "notes",
+    "create", "write", "build", "some", "something", "stuff",
 }
 
 
@@ -76,6 +80,7 @@ SPELLING_FIXES = {
     "conlong": "conlang",
     "plumming": "plumbing",
     "pluming": "plumbing",
+    "home work": "homework",
 }
 
 
@@ -114,8 +119,12 @@ def score_text(query: str, target: str) -> float:
     # matter how many generic words ("start") line up.
     # A query made only of generic words ("start", "help me learn") names no
     # topic at all, so nothing can match it.
+    # More than half of the topic words must appear, so one shared word
+    # ("systems" in "solar systems") can't pull in an unrelated card.
     topic_terms = query_set - GENERIC_TERMS
-    if not topic_terms or not topic_terms.intersection(target_set):
+    if not topic_terms:
+        return 0.0
+    if len(topic_terms.intersection(target_set)) / len(topic_terms) <= 0.5:
         return 0.0
 
     coverage = len(query_set.intersection(target_set)) / max(1, len(query_set))

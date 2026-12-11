@@ -106,7 +106,7 @@ def extract_math_expression(message: str) -> str:
 def looks_like_math(message: str) -> bool:
     text = normalize_question_text(message)
 
-    if re.search(r"\d+\s*[\+\-\*\/]\s*\d+", text):
+    if re.search(r"\d+\s*[\+\-\*\/=]\s*\d+", text):
         return True
 
     if text.startswith(("what is", "calculate", "solve")) and any(char.isdigit() for char in text):
@@ -115,7 +115,38 @@ def looks_like_math(message: str) -> bool:
     return False
 
 
+EQUATION_PATTERN = re.compile(r"^(?:what is|is|check)?\s*(-?\d+(?:\.\d+)?)\s*=\s*(-?\d+(?:\.\d+)?)\s*$")
+
+
+def answer_equation_check(message: str) -> Optional[QuickAnswer]:
+    """'2=2' compares two numbers. On most keyboards = and + share a key, so
+    also answer the sum the learner probably meant."""
+
+    match = EQUATION_PATTERN.match(normalize_question_text(message))
+    if not match:
+        return None
+
+    left, right = match.group(1), match.group(2)
+    equal = float(left) == float(right)
+    total = float(left) + float(right)
+    total_text = str(int(total)) if total.is_integer() else str(total)
+
+    return QuickAnswer(
+        answer_type="math",
+        title="Math answer",
+        answer=(
+            f"{left} = {right} is {'true' if equal else 'false'}.\n\n"
+            f"If you meant {left} + {right}, that's {total_text}."
+        ),
+        next_step="Ask another quick question or build a lesson if you want practice problems.",
+    )
+
+
 def answer_math(message: str) -> QuickAnswer:
+    equation = answer_equation_check(message)
+    if equation:
+        return equation
+
     expression = extract_math_expression(message)
 
     if not expression:
@@ -367,15 +398,18 @@ def build_unknown_quick_answer(message: str) -> QuickAnswer:
             next_step="Pick one of the suggested topics or rephrase the request.",
         )
 
+    topic = intent.clean_topic
+    if len(topic) > 60:
+        topic = topic[:57].rstrip() + "..."
+
     return QuickAnswer(
         answer_type="unknown_quick_answer",
-        title="Not in quick-answer mode yet",
+        title="Not in OpenDoor's notes yet",
         answer=(
-            f"I can route this as a learning topic: {intent.clean_topic}.\n\n"
-            "But I do not have a direct quick-answer card for this yet. "
-            "Use Build lesson if you want OpenDoor to turn it into a learning path."
+            f"I don't have notes on {topic} yet, so I won't guess.\n\n"
+            "Build lesson can still turn it into a step-by-step learning path."
         ),
-        next_step=f"Switch to Build lesson for: {intent.clean_topic}.",
+        next_step="Try Build lesson, or ask about something else.",
     )
 
 

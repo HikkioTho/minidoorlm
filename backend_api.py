@@ -176,17 +176,36 @@ class MisconceptionResolveRequest(BaseModel):
     resolution_note: str = ""
 
 
+def sex_ed_response(text: str) -> Optional[Dict[str, Any]]:
+    """Health-class sex education for a real question (see sex_ed.py).
+    Nothing about the question is stored or logged."""
+
+    import sex_ed
+
+    if sex_ed.classify(text) != "sex_ed":
+        return None
+
+    title, body = sex_ed.answer(text)
+    return {
+        "status": "answered",
+        "title": title,
+        "answer": f"**{title}**\n\n{body}",
+        "next_actions": ["Ask another question"],
+        "source_note": "Health-class information from OpenDoor's notes. Not medical advice.",
+    }
+
+
 def safety_block(decision) -> Dict[str, Any]:
     return {
         "status": "blocked",
         "title": "OpenDoor safety check",
-        "answer": (
+        "answer": getattr(decision, "user_message", "") or (
             "OpenDoor could not process that request during the friends beta. "
             + decision.reason
         ),
         "risk_level": decision.risk_level,
         "next_actions": ["Rephrase the request", "Ask something else"],
-        "source_note": "Blocked by learning_guard before reaching the model.",
+        "source_note": "Declined by OpenDoor's safety check.",
     }
 
 
@@ -704,6 +723,10 @@ def quick_answer(payload: QuickAnswerRequest) -> Dict[str, Any]:
     if not safety_decision.allowed:
         return safety_block(safety_decision)
 
+    sex_ed_reply = sex_ed_response(message)
+    if sex_ed_reply:
+        return sex_ed_reply
+
     try:
         from quick_answer_engine import build_quick_answer, format_quick_answer
 
@@ -763,6 +786,12 @@ def build_lesson(payload: LessonRequest) -> Dict[str, Any]:
     safety_decision = check_topic_request(topic, goal)
     if not safety_decision.allowed:
         return safety_block(safety_decision)
+
+    # Sex-ed questions get the same careful health-class card as quick
+    # answers, never a generated lesson.
+    sex_ed_reply = sex_ed_response(topic)
+    if sex_ed_reply:
+        return sex_ed_reply
 
     try:
         from assignment_builder import build_assignment

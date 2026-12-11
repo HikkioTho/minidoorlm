@@ -426,21 +426,24 @@ def suggested_topics_for(raw_input: str) -> list[str]:
             "Basic pipe and drain systems",
         ]
 
-    return [
-        "Programming fundamentals",
-        "Plumbing fundamentals",
-        "Electronics fundamentals",
-        "Math fundamentals",
-    ]
+    # No close match: suggesting unrelated topics (programming, plumbing...)
+    # reads as if OpenDoor misunderstood on purpose, so suggest nothing.
+    return []
 
 
 def build_clarification_question(raw_input: str, suggestions: list[str]) -> str:
-    options = ", ".join(suggestions[:3])
+    shown = raw_input if len(raw_input) <= 60 else raw_input[:57].rstrip() + "..."
+
+    if suggestions:
+        options = ", ".join(suggestions[:3])
+        return (
+            f"I am not confident I understood '{shown}'. "
+            f"Did you mean one of these: {options}?"
+        )
 
     return (
-        f"I am not confident I understood '{raw_input}'. "
-        f"Did you mean one of these: {options}? "
-        "Rephrase it like 'teach me plumbing basics' or 'build a lesson on conlanging basics'."
+        f"I didn't recognize '{shown}'. Check the spelling, or say a bit more about "
+        "what you want to learn, like 'teach me the basics of astronomy'."
     )
 
 

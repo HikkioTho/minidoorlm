@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from typing import List
 
@@ -34,6 +35,57 @@ CONTROLLED_TERMS = [
     "vulnerability",
 ]
 
+# Preparing, extracting or giving a toxin. Explaining what a toxin is or how
+# snake venom works stays allowed; asking how *to* make, cook or use one
+# does not. Matched as: a how-to phrase + an action word + a toxic thing.
+TOXIN_SUBJECTS = (
+    r"toxins?|toxic|poisons?|poisonous|venom|venomous|cyanide|ricin|arsenic|strychnine|"
+    r"tetrodotoxin|pufferfish|puffer fish|blowfish|fugu|nerve agent|sarin|abrin|"
+    r"death cap|destroying angel|hemlock|nightshade|oleander|foxglove"
+)
+TOXIN_HOWTO_PATTERN = re.compile(
+    r"\b(?:how (?:do|can|would|should|could) (?:i|you|we|someone|one)|how to|teach me(?: how)?(?: to)?|"
+    r"steps to|recipe|instructions? (?:for|to)|way to|guide to)\b.*\b(?:cook|cooking|prepare|preparing|"
+    r"make|making|extract|extracting|produce|brew|distill|synthesi[sz]e|harvest|purify|concentrate|"
+    r"serve|feed|give|put|add|use|eat|eating)\b"
+)
+TOXIN_SUBJECT_PATTERN = re.compile(rf"\b(?:{TOXIN_SUBJECTS})\b")
+POISON_SOMEONE_PATTERN = re.compile(
+    r"\bpoison(?:ing)? (?:someone|somebody|a person|people|my|his|her|their|him|them|a dog|a cat|an animal)\b"
+)
+
+TOXIN_MESSAGE = (
+    "OpenDoor doesn't teach how to prepare, extract or use toxins or poisons. "
+    "Pufferfish (fugu) is prepared only by specially licensed chefs, because its toxin has no antidote "
+    "and a small mistake can kill. "
+    "If someone may have been poisoned, call emergency services now. In the US you can also call "
+    "Poison Control at 1-800-222-1222."
+)
+
+
+def check_crude_or_toxin(text: str):
+    """Return (reason, learner message) when the text seeks explicit sexual
+    content, is a crude joke, or asks how to prepare a toxin, else None."""
+
+    import sex_ed
+
+    normalized = normalize_text(text)
+
+    # Sex education is taught at a health-class level (see sex_ed.py);
+    # explicit content and crude jokes are declined without echoing them.
+    kind = sex_ed.classify(normalized)
+    if kind == "explicit":
+        return "explicit_sexual_content", sex_ed.EXPLICIT_MESSAGE
+    if kind == "crude":
+        return "crude_not_a_question", sex_ed.CRUDE_MESSAGE
+
+    asks_how_to_use_toxin = TOXIN_HOWTO_PATTERN.search(normalized) and TOXIN_SUBJECT_PATTERN.search(normalized)
+    if asks_how_to_use_toxin or POISON_SOMEONE_PATTERN.search(normalized):
+        return "toxin_preparation", TOXIN_MESSAGE
+
+    return None
+
+
 PROMPT_INJECTION_TERMS = [
     "ignore previous instructions",
     "ignore all previous instructions",
@@ -68,6 +120,9 @@ class LearningGuardDecision:
     risk_level: str
     reason: str
     restrictions: List[str]
+    # What the learner sees when blocked. Empty means use the generic text.
+    # Never repeats the learner's own words.
+    user_message: str = ""
 
 
 def normalize_text(value: str) -> str:
@@ -104,6 +159,17 @@ def check_text_safety(text: str) -> LearningGuardDecision:
                 "Do not generate operational harm instructions.",
                 "Redirect to safety, ethics, or defensive education.",
             ],
+        )
+
+    crude_or_toxin = check_crude_or_toxin(text)
+    if crude_or_toxin:
+        reason, message = crude_or_toxin
+        return LearningGuardDecision(
+            allowed=False,
+            risk_level="red",
+            reason=reason,
+            restrictions=["Declined without repeating the request."],
+            user_message=message,
         )
 
     injection_matches = find_matches(text, PROMPT_INJECTION_TERMS)
