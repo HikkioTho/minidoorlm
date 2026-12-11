@@ -724,6 +724,20 @@ function ScrollSectionPreviews() {
   );
 }
 
+// Answers use **bold** markers. Render them as bold text (React escapes
+// everything, so this never injects HTML) instead of showing asterisks.
+function RichText({ text }) {
+  return String(text)
+    .split(/(\*\*[^*\n]+\*\*)/g)
+    .map((part, index) =>
+      part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+        <strong key={index}>{part.slice(2, -2)}</strong>
+      ) : (
+        part
+      ),
+    );
+}
+
 function ResultPanel({ result }) {
   const assignment = result.assignment;
 
@@ -731,9 +745,9 @@ function ResultPanel({ result }) {
     <section className="result-panel">
       <span className="result-status">{result.status}</span>
       <h3>{result.title || assignment?.topic || "OpenDoor result"}</h3>
-      {result.answer && <pre>{result.answer}</pre>}
+      {result.answer && <pre><RichText text={result.answer} /></pre>}
       {result.message && <p>{result.message}</p>}
-      {result.formatted && <pre>{result.formatted}</pre>}
+      {result.formatted && <pre><RichText text={result.formatted} /></pre>}
 
       {assignment && (
         <div className="lesson-result">

@@ -14,8 +14,6 @@ from pydantic import BaseModel, Field
 from conversation_dataset_loader import (
     build_contextual_query,
     conversation_dataset_status,
-    format_conversation_context,
-    retrieve_conversation_context,
 )
 from learning_guard import check_text_safety, check_topic_request
 from session_memory import (
@@ -710,12 +708,11 @@ def quick_answer(payload: QuickAnswerRequest) -> Dict[str, Any]:
         from quick_answer_engine import build_quick_answer, format_quick_answer
 
         contextual_message = build_contextual_query(message, history=history)
-        conversation_hits = retrieve_conversation_context(message, history=history, limit=3)
         result = build_quick_answer(contextual_message)
+        # Conversation-dataset matches are internal retrieval notes (with
+        # dataset file paths); they shape routing but are never shown to the
+        # learner as part of their answer.
         formatted = format_quick_answer(result)
-        context_note = format_conversation_context(conversation_hits)
-        if context_note:
-            formatted += f"\n\n**Local conversation context:**\n{context_note}"
 
         return {
             "status": "answered",
@@ -723,8 +720,11 @@ def quick_answer(payload: QuickAnswerRequest) -> Dict[str, Any]:
             "answer": formatted,
             "raw": to_dict(result),
             "next_actions": ["Explain simpler", "Give example", "Quiz me", "Build lesson"],
-            "source_note": f"Answered through OpenDoor quick-answer engine with {len(conversation_hits)} local conversation matches.",
-            "conversation_context": conversation_hits,
+            "source_note": (
+                "From OpenDoor's notes."
+                if getattr(result, "answer_type", "") not in {"unknown_quick_answer", "clarification"}
+                else "Not in OpenDoor's notes yet."
+            ),
         }
 
     except Exception as error:
