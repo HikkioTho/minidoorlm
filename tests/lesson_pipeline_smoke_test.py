@@ -183,6 +183,62 @@ def test_draft_review_build(work: Path, ft: Path, tiny: Path):
     print("test_draft_review_build ... passed")
 
 
+def credit_lesson(detail: str) -> str:
+    return ("Door opened: Credit Scores.\nLevel: Beginner.\nLearning Mode: conceptual_learning.\n"
+            "First Lesson: A credit score is a number from about 300 to 850 that estimates how likely you are to "
+            f"repay borrowed money. Payment history counts the most, then how much you owe. {detail}\n"
+            "Analogy: It works like a report card for borrowing.\n"
+            "Practice: Find the free credit report site for your country and list what it shows.\n"
+            "Safety Note: None.\n"
+            "Active Recall: Which factor counts the most toward a credit score?\n"
+            "Next Step: Learn how a credit report is built.")
+
+
+def test_question_edits(work: Path):
+    folder = work / "question-edits"
+    folder.mkdir()
+    def draft(prompt, response, topic_key, kind="lesson", **provenance):
+        return {"status": "approved", "kind": kind, "topic_key": topic_key,
+                "messages": [{"role": "user", "content": prompt}, {"role": "assistant", "content": response}],
+                "provenance": {"drafted_by": "qwen", "reviewed": True, "edited": False, **provenance}}
+
+    # Review: changing the question blocks approval until the answer is rewritten.
+    queue = folder / "queue.jsonl"
+    row = draft("Teach me credit scores.", credit_lesson(""), "credit scores")
+    row["status"] = "pending"
+    queue.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    review = run(TRAINING / "review_lessons.py", "--queue", queue, "--approved", folder / "approved.jsonl",
+                 "--reviewer", "Tester", stdin="p\nHow do I get a mortgage?\na\nr\nwrong answer\n")
+    assert "You changed the question" in review.stdout and "rewrite the answer" in review.stdout
+    saved = json.loads(queue.read_text())
+    assert saved["status"] == "rejected" and saved["provenance"]["original_prompt"] == "Teach me credit scores."
+    assert not (folder / "approved.jsonl").exists()
+
+    # Build: mismatched pairs approved earlier are dropped, empty safety notes
+    # are stripped, and each topic is capped.
+    clarify = ('Clarify: "teach me credit sccores"\nDid you mean: credit scores?\n'
+               'Next Step: Try asking: "Explain how credit scores work."')
+    rows = [
+        draft("Teach me credit scores.", credit_lesson("One."), "credit scores"),
+        draft("Can you explain credit scores for a beginner?", credit_lesson("Two."), "credit scores"),
+        draft("explain credit scores simply", credit_lesson("Three."), "credit scores"),
+        draft("How do I get a mortgage?", credit_lesson("Four."), "credit scores"),
+        draft("teach me credit sccores", clarify, "credit scores", kind="clarify"),
+        draft("Teach me good note taking for retention", clarify, "credit scores", kind="clarify"),
+    ]
+    approved = folder / "approved-old.jsonl"
+    approved.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    out = folder / "train_set.jsonl"
+    run(TRAINING / "build_finetune_set.py", "--include", approved, "--out", out)
+    manifest = json.loads(out.with_suffix(".manifest.json").read_text())
+    assert manifest["dropped"].get("question changed but answer not rewritten") == 2, manifest
+    assert manifest["dropped"].get("over the per-topic limit") == 1, manifest
+    assert manifest["examples"] == 3, manifest
+    texts = out.read_text()
+    assert "mortgage" not in texts and "note taking" not in texts and "Safety Note" not in texts
+    print("test_question_edits ... passed")
+
+
 def test_evaluate(work: Path, tiny: Path):
     missing = run(TRAINING / "evaluate_model.py", "--model", "runs/not-here/merged", "--out", work / "x", expect_ok=False)
     assert missing.returncode != 0 and "Can't find the model folder" in (missing.stdout + missing.stderr)
@@ -255,6 +311,7 @@ def main():
         if all(importlib.util.find_spec(m) for m in ("torch", "transformers", "tokenizers")):
             tiny = make_tiny_model(work)
             test_draft_review_build(work, ft, tiny)
+            test_question_edits(work)
             test_evaluate(work, tiny)
             test_overnight(work, ft, tiny)
         else:

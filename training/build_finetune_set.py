@@ -10,9 +10,17 @@ Rules, in order:
   2. Must pass the lesson format checks now (re-checked, not trusted).
   3. Never a test question: anything matching eval_questions.json is
      dropped, so evaluation scores stay honest.
-  4. One lesson per question: duplicates keep the higher-scoring version;
+  4. The question and answer must still match: a draft whose question was
+     changed in review without rewriting the answer is dropped.
+  5. One lesson per question: duplicates keep the higher-scoring version;
      on a tie, the later --include file wins (so approved rewrites replace
      the originals).
+  6. At most --max-per-topic drafted lessons per topic (and one clarify),
+     preferring ones a reviewer edited, then the highest scores, so a topic
+     approved five times doesn't count five times.
+
+"Safety Note: None." lines are removed: the note is optional, and keeping
+the empty line would teach the model to print it on every lesson.
 
 Writes the training file (one conversation per line, ready for
 finetune_open_model.py) and a .manifest.json next to it: counts, sources,
@@ -23,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from datetime import datetime, timezone
@@ -35,12 +44,40 @@ from draft_lessons import eval_prompts, normalize_prompt, overlaps_eval  # noqa:
 from lesson_schema import needs_safety_note, validate  # noqa: E402
 
 
+EMPTY_SAFETY_NOTE = re.compile(r"^[ \t]*Safety Note:[ \t]*(none|n/?a|not applicable|not needed|no safety note( needed)?)"
+                               r"[ \t.]*$\n?", re.IGNORECASE | re.MULTILINE)
+CLARIFY_QUOTE = re.compile(r'^\s*Clarify:\s*"(.*?)"', re.MULTILINE)
+
+
+def strip_empty_safety_note(response: str) -> str:
+    return EMPTY_SAFETY_NOTE.sub("", response).rstrip()
+
+
+def answer_matches_question(row: dict, prompt: str, response: str) -> bool:
+    """Catch drafts whose question was changed in review but whose answer wasn't."""
+    provenance = row.get("provenance", {})
+    if not provenance.get("drafted_by") or provenance.get("edited"):
+        return True
+    original = provenance.get("original_prompt")
+    if original:
+        return normalize_prompt(original) == normalize_prompt(prompt)
+    # Approved before original_prompt was recorded: drafted questions always
+    # name the topic (lessons) or are quoted in the reply (clarify).
+    if row.get("kind") == "clarify":
+        quoted = CLARIFY_QUOTE.search(response)
+        return bool(quoted) and normalize_prompt(quoted.group(1)) == normalize_prompt(prompt)
+    topic_key = row.get("topic_key")
+    return not topic_key or topic_key in normalize_prompt(prompt)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--include", type=Path, nargs="+", required=True)
     parser.add_argument("--out", type=Path, default=Path("data/finetune/train_set.jsonl"))
     parser.add_argument("--eval-questions", type=Path, default=TRAINING_DIR / "eval_questions.json")
     parser.add_argument("--min-score", type=int, default=70)
+    parser.add_argument("--max-per-topic", type=int, default=2,
+                        help="Most drafted lessons kept per topic (clarify examples: 1). 0 = no limit.")
     args = parser.parse_args()
 
     eval_set = eval_prompts(args.eval_questions)
@@ -66,9 +103,15 @@ def main() -> int:
                 dropped[f"status {status}"] += 1
                 continue
 
-            messages = [m for m in row["messages"] if m["role"] in ("user", "assistant")]
+            messages = [dict(m) for m in row["messages"] if m["role"] in ("user", "assistant")]
+            for message in messages:
+                if message["role"] == "assistant":
+                    message["content"] = strip_empty_safety_note(message["content"])
             prompt = next((m["content"] for m in messages if m["role"] == "user"), "")
             response = next((m["content"] for m in messages if m["role"] == "assistant"), "")
+            if not answer_matches_question(row, prompt, response):
+                dropped["question changed but answer not rewritten"] += 1
+                continue
             report = validate(prompt, response, expect=row.get("kind"))
             if not report.ok or report.score < args.min_score:
                 dropped["fails format checks"] += 1
@@ -80,7 +123,9 @@ def main() -> int:
                 continue
 
             candidate = (report.score, order, {"messages": messages}, path.name, report.kind,
-                         bool(provenance.get("reviewed")), needs_safety_note(prompt, response))
+                         bool(provenance.get("reviewed")), needs_safety_note(prompt, response),
+                         row.get("topic_key") if provenance.get("drafted_by") else None,
+                         bool(provenance.get("edited")))
             current = best.get(key)
             if current is None or (candidate[0], candidate[1]) >= (current[0], current[1]):
                 if current is not None:
@@ -89,10 +134,25 @@ def main() -> int:
             else:
                 dropped["duplicate question (kept better one)"] += 1
 
-    rows = sorted(best.values(), key=lambda c: c[1])
+    kept = []
+    by_topic = {}
+    for candidate in best.values():
+        topic_key = candidate[7]
+        if topic_key and args.max_per_topic:
+            by_topic.setdefault((topic_key, candidate[4]), []).append(candidate)
+        else:
+            kept.append(candidate)
+    for (_, kind), group in by_topic.items():
+        group.sort(key=lambda c: (c[8], c[0], c[1]), reverse=True)  # edited, score, later
+        limit = 1 if kind == "clarify" else args.max_per_topic
+        kept.extend(group[:limit])
+        if len(group) > limit:
+            dropped["over the per-topic limit"] += len(group) - limit
+
+    rows = sorted(kept, key=lambda c: c[1])
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8") as handle:
-        for _, _, row, _, _, _, _ in rows:
+        for _, _, row, *_ in rows:
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     manifest = {
