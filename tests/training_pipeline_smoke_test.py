@@ -71,6 +71,12 @@ def test_prepare_and_train(work: Path):
     decoded = tokenizer.decode(np.fromfile(shards / "train_00000.bin", dtype=np.uint16)[:40].tolist())
     assert decoded.startswith("User: Teach me"), decoded
 
+    # The default run length on this tiny dataset would just memorize it.
+    memorize = run(TRAINING / "train_large.py", "--data", shards, "--out", work / "too_long", "--size", "tiny",
+                   "--block-size", "64", expect_ok=False)
+    assert memorize.returncode != 0 and "memorize" in (memorize.stdout + memorize.stderr)
+    assert not (work / "too_long" / "latest.pt").exists()
+
     common = ["--data", shards, "--out", work / "run", "--block-size", "64", "--batch-size", "4", "--grad-accum", "1",
               "--warmup-steps", "2", "--eval-every", "5", "--eval-iters", "2", "--save-every", "5"]
     run(TRAINING / "train_large.py", *common, "--size", "tiny", "--max-steps", "10")
