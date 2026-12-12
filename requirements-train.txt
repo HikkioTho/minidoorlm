@@ -1,0 +1,9 @@
+# Training only (your desktop). The web app needs just requirements.txt.
+# Install PyTorch first, matched to your GPU (see docs/training_at_scale.md).
+torch
+numpy
+tokenizers
+transformers
+peft
+# Optional, for 4-bit QLoRA of 7-8B models on a 12 GB GPU:
+# bitsandbytes

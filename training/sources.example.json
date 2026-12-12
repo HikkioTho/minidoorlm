@@ -1,0 +1,18 @@
+{
+  "_how_to_use": "Copy to training/sources.json and list your own sources. Every source needs a license you're allowed to train under. Paths are relative to this file. Never list learner data (runtime/, uploads/, data/profiles/, logs/). Don't include Claude or GPT outputs: their terms forbid training competing models on them.",
+  "_examples_of_open_sources": [
+    "Wikipedia dumps (CC BY-SA 4.0: attribution and share-alike apply)",
+    "Project Gutenberg books (public domain in the US; check your country)",
+    "OpenStax textbooks (CC BY 4.0: attribution applies)",
+    "Open educational web datasets on Hugging Face (check each dataset card's license)"
+  ],
+  "sources": [
+    {
+      "name": "OpenDoor teaching examples",
+      "path": "../data/training/opendoor_teaching_examples_v4.txt",
+      "license": "OpenDoor project content (owned)",
+      "format": "text",
+      "split_on": "### EXAMPLE START"
+    }
+  ]
+}

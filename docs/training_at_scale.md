@@ -1,0 +1,113 @@
+# Training at scale
+
+Two ways to make OpenDoor's model smarter, sharing one data pipeline:
+
+| | Train MiniDoorLM from scratch | Fine-tune an open model |
+|---|---|---|
+| What it does | Learns language from your data alone | Takes a model that already knows a lot and teaches it OpenDoor's style |
+| Data needed | Billions of words for fluent text | Hundreds to thousands of good tutoring conversations |
+| On an RTX 5070 | Days for the `small` or `medium` size | Hours for a 1-8B model with LoRA |
+| Result | A model you fully own, with limited knowledge | Broad knowledge plus your tutoring style |
+
+For a knowledgeable tutor soon, fine-tune. Training from scratch is the long-term, own-everything path. Neither one gets a single GPU anywhere near Claude or GPT.
+
+## What you may train on
+
+- **Allowed:** data you own (OpenDoor's lessons and learning packs) and openly licensed data, such as Wikipedia (CC BY-SA 4.0), Project Gutenberg books (public domain in the US), OpenStax textbooks (CC BY 4.0), and open datasets whose dataset card gives a license. Attribution and share-alike terms can apply to what you make; check before you publish a model.
+- **Never:** learner data. `prepare_data.py` refuses `runtime/`, `uploads/`, `data/profiles/`, `logs/` and `tmp/`, and the Terms promise learners it won't happen.
+- **Never:** answers from Claude, GPT or similar services. Their terms forbid training competing models on them.
+
+## Desktop setup (Windows, RTX 5070)
+
+1. Install Python 3.12 or 3.13 and the latest NVIDIA driver.
+2. In PowerShell, in the repo folder:
+
+```powershell
+python -m venv .venv-train
+.venv-train\Scripts\activate
+# RTX 50-series needs a CUDA 12.8 (or newer) PyTorch build:
+pip install torch --index-url https://download.pytorch.org/whl/cu128
+pip install -r requirements-train.txt
+python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+The last line should print `True` and your GPU's name. If it says the GPU isn't supported, install a newer PyTorch build.
+
+3. Check everything works on a tiny run: `python tests/training_pipeline_smoke_test.py`
+
+## Path A: train MiniDoorLM from scratch
+
+**1. List your sources.** Copy `training/sources.example.json` to `training/sources.json` and add your data. Each source is a text file, a folder of `.txt`/`.md` files, or JSONL with a `text` field, and each must name its license.
+
+**2. Prepare the data once.**
+
+```powershell
+python training/prepare_data.py --manifest training/sources.json --out data/shards/run1
+```
+
+This cleans the text, removes duplicates, trains a 32,000-token tokenizer and writes token shards of about 200 MB each, plus a held-out validation set. Memory use stays flat however big the data is. Use a new `--out` folder for each dataset.
+
+**3. Train.**
+
+```powershell
+python training/train_large.py --data data/shards/run1 --out runs/run1 --size small --max-steps 20000
+```
+
+| `--size` | Parameters | Notes |
+|---|---|---|
+| `tiny` | ~11M | quick tests |
+| `small` | ~42M | a good first real run |
+| `medium` | ~110M | GPT-2 small size; slower |
+| `large` | ~336M | very slow on one GPU |
+
+- Each step uses `batch-size x grad-accum x block-size` tokens (default about 65,000 for `small`). The first line it prints says how many times it will pass over your data; aim for about 1 to 3 passes.
+- Out of GPU memory? Halve `--batch-size` and double `--grad-accum`; the result is the same.
+- **Stop any time with Ctrl+C.** It saves first. Continue later with the same command plus `--resume`.
+- Progress goes to `runs/run1/log.csv`. Validation loss should keep falling; when it stops falling, more steps won't help.
+- `--compile` speeds training up on Linux or WSL. Leave it off on plain Windows.
+
+**4. Try it.**
+
+```powershell
+python training/generate_large.py --run runs/run1 --prompt "User: Teach me fractions.\nOpenDoor:\n"
+```
+
+## Path B: fine-tune an open model
+
+**1. Make the training conversations.**
+
+```powershell
+python training/export_teaching_jsonl.py --out data/finetune/opendoor_teaching.jsonl
+```
+
+This turns OpenDoor's lessons into chat-format JSONL. Add more lines in the same format from other licensed sources: hundreds of good examples beat thousands of weak ones.
+
+**2. Pick a base model.** Choose an instruction-tuned open model on Hugging Face (families include Llama, Qwen, Mistral and Gemma). **Read its license:** some limit commercial use or require attribution. Some require accepting terms on the model page and signing in with `huggingface-cli login`.
+
+- 1-3B parameters: fits a 12 GB GPU as-is.
+- 7-8B parameters: add `--load-in-4bit` (QLoRA) and `pip install bitsandbytes`.
+
+**3. Fine-tune.**
+
+```powershell
+python training/finetune_open_model.py --base-model <model-id> --data data/finetune/opendoor_teaching.jsonl --out runs/finetune1 --epochs 3
+```
+
+- Only the tutor's replies are trained on; the learner's messages are context.
+- Out of memory? Lower `--batch-size`, add `--gradient-checkpointing`, or use `--load-in-4bit`.
+- Watch `val` in the output. If it starts rising while `train` keeps falling, it's memorizing: use the earlier `epoch_N` folder.
+- Continue later with `--resume-adapter runs/finetune1/epoch_3`.
+- `--merge` also writes a full standalone model to `runs/finetune1/merged` (not with `--load-in-4bit`).
+
+**4. Use it in OpenDoor.** Serve the merged model with a local server that speaks the OpenAI-compatible API (for example LM Studio, Ollama or llama.cpp's server; Ollama and llama.cpp need it converted to GGUF first). Then point OpenDoor at it:
+
+```text
+OPENDOOR_LLM_BASE_URL=http://127.0.0.1:<port>/v1
+OPENDOOR_LLM_MODEL=<name the server shows>
+```
+
+Learners' questions then stay on your machine. For the live Render site, the model would have to be reachable from the internet, which means hosting it somewhere, not just on your desktop.
+
+## Before a model talks to learners
+
+Test it the way you tested the site: hard questions, unsafe requests, nonsense. OpenDoor's safety checks run before any model sees a question, but a fine-tuned model can still be wrong or strange. Keep the "not in my notes" honesty: a tutor that admits it doesn't know is safer than one that bluffs.

@@ -32,3 +32,11 @@ frontend/dist/
 apply_*_private_push.py
 *_scratch.py
 tmp/
+
+# Large-scale training outputs (big; keep them out of git)
+data/shards/
+data/finetune/
+runs/
+*.bin
+*.safetensors
+training/sources.json
