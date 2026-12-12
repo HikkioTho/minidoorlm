@@ -1,0 +1,178 @@
+# Starter topics for draft_lessons.py: "topic | level". Edit freely.
+# Write topics as they read mid-sentence ("long division", "Ancient Egypt").
+# Test-question topics (volcanoes, skiing, resumes...) are left out on
+# purpose; draft_lessons.py skips any that slip in.
+
+# --- Practical skills that need a Safety Note (the model's weak spot) ---
+snowboarding basics | Beginner
+ice skating for beginners | Beginner
+starting to run for exercise | Beginner
+lifting weights safely | Beginner
+bouldering at a climbing gym | Beginner
+kayaking basics | Beginner
+hiking a day trail | Beginner
+building a campfire | Beginner
+using a cordless drill | Beginner
+using a hand saw | Beginner
+using a ladder safely | Beginner
+soldering electronics | Beginner
+checking a car's oil | Beginner
+jump-starting a car battery | Beginner
+fixing a leaky faucet | Beginner
+unclogging a drain | Beginner
+replacing a toilet flapper | Beginner
+cooking with a cast-iron pan | Beginner
+food safety and cross-contamination | Beginner
+using a kitchen oven safely | Beginner
+basic first aid for cuts and burns | Beginner
+CPR awareness | Beginner
+riding a bike in traffic | Beginner
+sun safety and sunscreen | Beginner
+electricity safety at home | Beginner
+mixing household cleaners safely | Beginner
+lithium battery safety | Beginner
+fire extinguisher basics | Beginner
+babysitting safety | Beginner
+staying safe on a frozen lake | Beginner
+
+# --- Everyday and life skills ---
+writing a cover letter | Beginner
+preparing for a job interview | Beginner
+opening a bank account | Beginner
+how credit scores work | Beginner
+understanding a paycheck | Beginner
+compound interest | Beginner
+writing a professional email | Beginner
+time management for students | Beginner
+taking good notes in class | Beginner
+public speaking nerves | Beginner
+making a weekly meal plan | Beginner
+doing laundry | Beginner
+ironing a shirt | Beginner
+reading a nutrition label | Beginner
+spotting misinformation online | Beginner
+creating strong passwords | Beginner
+two-factor authentication | Beginner
+recognizing phishing emails | Beginner
+backing up your files | Beginner
+starting a small garden | Beginner
+
+# --- Science ---
+the states of matter | Grade 5
+atoms and elements | Grade 7
+the periodic table | Grade 8
+chemical reactions | Grade 8
+acids and bases | High school
+Newton's laws of motion | High school
+energy and its forms | Grade 7
+electric circuits | Grade 8
+magnetism | Grade 6
+light and color | Grade 6
+sound waves | Grade 7
+the solar system | Grade 5
+phases of the Moon | Grade 5
+seasons on Earth | Grade 5
+plate tectonics | Grade 8
+rocks and the rock cycle | Grade 6
+weather and climate | Grade 6
+the greenhouse effect | High school
+cells and organelles | Grade 7
+mitosis | High school
+genetics and heredity | High school
+natural selection | High school
+food chains and food webs | Grade 6
+the human digestive system | Grade 7
+the circulatory system | Grade 7
+how the immune system fights germs | Grade 8
+bacteria and viruses | Grade 8
+ecosystems | Grade 6
+
+# --- Math ---
+place value | Grade 3
+multiplication facts | Grade 3
+long division | Grade 5
+decimals | Grade 5
+percentages | Grade 6
+ratios and rates | Grade 6
+negative numbers | Grade 6
+order of operations | Grade 6
+area and perimeter | Grade 5
+volume | Grade 6
+angles | Grade 6
+solving one-step equations | Grade 7
+graphing on a coordinate plane | Grade 7
+slope of a line | Grade 8
+linear equations | Grade 8
+exponents | Grade 8
+scientific notation | Grade 8
+probability basics | Grade 7
+mean, median and mode | Grade 6
+quadratic equations | High school
+functions | High school
+trigonometry basics | High school
+introduction to derivatives | Advanced
+statistics: standard deviation | High school
+
+# --- History, civics and society ---
+the American Revolution | Grade 8
+the US Constitution | Grade 8
+the three branches of government | Grade 7
+how a bill becomes a law | Grade 8
+the civil rights movement | High school
+World War I causes | High school
+World War II overview | High school
+the Cold War | High school
+Ancient Egypt | Grade 6
+Ancient Rome | Grade 6
+the Renaissance | High school
+the printing press | Grade 7
+reading a map | Grade 4
+time zones | Grade 6
+how taxes work | Beginner
+what inflation is | Beginner
+
+# --- Language and writing ---
+parts of speech | Grade 4
+subject-verb agreement | Grade 5
+writing a strong thesis statement | High school
+paragraph structure | Grade 6
+using commas | Grade 6
+their, there and they're | Grade 4
+active and passive voice | High school
+writing a persuasive essay | High school
+citing sources | High school
+figurative language | Grade 7
+reading comprehension strategies | Grade 5
+learning Spanish greetings | Beginner
+learning a new language effectively | Beginner
+
+# --- Computing ---
+what an algorithm is | Beginner
+variables in programming | Beginner
+loops in programming | Beginner
+if statements | Beginner
+how the internet works | Beginner
+how computers store data | Beginner
+HTML basics | Beginner
+CSS basics | Beginner
+JavaScript basics | Beginner
+Git and version control | Beginner
+debugging code | Beginner
+what a database is | Beginner
+how encryption protects data | Intermediate
+recursion | Intermediate
+spreadsheet formulas | Beginner
+
+# --- Arts and music ---
+reading sheet music | Beginner
+rhythm and time signatures | Beginner
+drawing in perspective | Beginner
+color theory | Beginner
+photography composition | Beginner
+writing a short story | Beginner
+
+# --- Careers and trades ---
+becoming an electrician | Beginner
+becoming a nurse | Beginner
+starting a small business | Beginner
+apprenticeships | Beginner

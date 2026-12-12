@@ -138,5 +138,6 @@ Set `OPENDOOR_PSEUDONYM_SECRET` and `OPENDOOR_DATA_KEY` in production and never 
 - `prepare_data.py`: licensed sources → cleaned, de-duplicated token shards (refuses learner data).
 - `train_large.py`: trains MiniDoorLM from scratch, reading shards from disk; resumable.
 - `export_teaching_jsonl.py` + `finetune_open_model.py`: LoRA fine-tune of an open model on OpenDoor's teaching style.
+- `lesson_schema.py`, `clean_lessons.py`, `draft_lessons.py`, `review_lessons.py`, `build_finetune_set.py`, `evaluate_model.py`, `compare_evals.py`: the quality loop. One lesson format, model-drafted lessons that a person reviews, a test-question leak guard, and scored evaluations to compare fine-tunes.
 
 Install with `pip install -r requirements-train.txt` (after a GPU build of PyTorch). The web app doesn't need any of it.
