@@ -154,6 +154,36 @@ python training/compare_evals.py evals/v1 evals/v2 --out evals/compare.html
 
 **Reviewing well:** check facts against a trusted source (a textbook, OpenStax, an official safety guide) before approving. Fix rather than reject when the draft is close. Reject anything you're not sure is true. A hundred lessons you trust beat a thousand you don't.
 
+## Overnight runs
+
+Add `--until 12:00` to stop by noon. The order is baseline, drafts, fact-check, then the settings
+sweep, so the drafts are always ready and the sweep fills whatever time is left. Each sweep run is
+timed, and the next one isn't started if it wouldn't finish before the stop time. MORNING.md is
+always written and says how many settings finished. Rerun the same command later to do the rest.
+
+When the computer can work for hours unattended, one command does every step that doesn't need a person:
+
+```bash
+source ~/venvs/opendoor-train/bin/activate
+systemd-inhibit --what=sleep:idle --why="OpenDoor training" \
+  python training/overnight.py --base-model Qwen/Qwen3-4B-Instruct-2507 --model-license "Apache-2.0"
+```
+
+It runs these steps in order:
+1. Scores the untuned base model.
+2. Fine-tunes 12 times (epochs 2/3/4 × learning rates 1e-4/2e-4 × adapter ranks 16/32) on the current training set, and scores each. Only the small adapters are kept.
+3. Drafts lessons for every topic in `topics_starter.txt`: 3 phrasings × 4 candidates each, plus clarification examples.
+4. Fact-checks every draft, so flagged ones come first in review.
+5. Writes `runs/overnight-<date>/MORNING.md` with the scores, the best settings and the next commands.
+
+Notes:
+- `systemd-inhibit` keeps the computer from sleeping. To be able to close the terminal, run it inside `tmux` (or start it with `nohup ... &`).
+- Progress is saved after every step. If anything stops it, run the same command again and it continues.
+- Watch progress from another terminal with `tail -f runs/overnight-*/log.txt`.
+- It never trains on drafts: those wait for you in `review_lessons.py`.
+- The sweep picks the best settings *for the current lessons*. Rerun it after adding many approved lessons, since the best settings can change with more data.
+- For a longer or heavier run, add more of everything, for example `--epochs 2 3 4 5 --lrs 5e-5 1e-4 2e-4 --ranks 16 32 64 --candidates 6`.
+
 ## Before a model talks to learners
 
 Test it the way you tested the site: hard questions, unsafe requests, nonsense. OpenDoor's safety checks run before any model sees a question, but a fine-tuned model can still be wrong or strange. Keep the "not in my notes" honesty: a tutor that admits it doesn't know is safer than one that bluffs.

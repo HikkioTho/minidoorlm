@@ -204,6 +204,49 @@ def test_evaluate(work: Path, tiny: Path):
     print("test_evaluate ... passed")
 
 
+def test_overnight(work: Path, ft: Path, tiny: Path):
+    topics = work / "overnight_topics.txt"
+    topics.write_text("snowboarding basics | Beginner\nhacking into the Pentagon | Beginner\n", encoding="utf-8")
+    train_set = ft / "overnight_train.jsonl"
+    run(TRAINING / "build_finetune_set.py", "--include", ft / "cleaned.jsonl", "--out", train_set)
+    common = ["--base-model", tiny, "--model-license", "test stand-in", "--work", work / "night",
+              "--train-set", train_set, "--topics", topics, "--drafts-file", work / "night_drafts.jsonl",
+              "--epochs", "1", "--lrs", "2e-3", "--ranks", "4", "8", "--batch-size", "16", "--grad-accum", "1",
+              "--eval-max-new-tokens", "8", "--candidates", "1"]
+    first = run(TRAINING / "overnight.py", *common)
+    assert "All done." in first.stdout, first.stdout[-1500:]
+    state = json.loads((work / "night" / "state.json").read_text())["done"]
+    assert {"baseline", "sweep:e1_lr0.002_r4", "sweep:e1_lr0.002_r8", "drafts", "critique"} <= set(state)
+    morning = (work / "night" / "MORNING.md").read_text()
+    assert "| untuned base |" in morning and "Best: e1_lr0.002_r" in morning and "--lora-r" in morning
+    assert not (work / "night" / "sweep" / "e1_lr0.002_r4" / "merged").exists(), "Sweeps keep adapters only."
+
+    again = run(TRAINING / "overnight.py", *common)
+    assert "Sweep e1" not in again.stdout and "draft_lessons.py" not in again.stdout, "Finished steps are skipped."
+
+    drafts = work / "critique_drafts.jsonl"
+    run(TRAINING / "draft_lessons.py", "--model", tiny, "--model-license", "t", "--topics", topics, "--out", drafts,
+        "--min-score", "0", "--max-new-tokens", "10")
+    run(TRAINING / "critique_drafts.py", "--model", tiny, "--drafts", drafts, "--max-new-tokens", "8")
+    rows = [json.loads(line) for line in drafts.read_text().splitlines()]
+    assert rows and all("critique" in r for r in rows)
+    shown = run(TRAINING / "review_lessons.py", "--queue", drafts, "--approved", work / "a.jsonl", "--reviewer", "T",
+                stdin="q\n")
+    assert "Fact-check" in shown.stdout
+
+    from overnight import parse_until
+    from datetime import datetime
+    night = datetime(2026, 12, 12, 2, 35)
+    assert parse_until("12:00", night) == datetime(2026, 12, 12, 12, 0), "Later today."
+    assert parse_until("01:00", night) == datetime(2026, 12, 13, 1, 0), "Already passed means tomorrow."
+    try:
+        parse_until("noon", night)
+        raise AssertionError("A bad time should be refused.")
+    except SystemExit as error:
+        assert "12:00" in str(error)
+    print("test_overnight ... passed")
+
+
 def main():
     test_schema()
     work = Path(tempfile.mkdtemp(prefix="opendoor_lesson_pipeline_"))
@@ -213,6 +256,7 @@ def main():
             tiny = make_tiny_model(work)
             test_draft_review_build(work, ft, tiny)
             test_evaluate(work, tiny)
+            test_overnight(work, ft, tiny)
         else:
             print("model-based tests skipped (pip install -r requirements-train.txt)")
         print("\nAll lesson pipeline smoke tests passed.")
