@@ -10,7 +10,11 @@ import {
   MessageCircle,
   Route,
   ShieldCheck,
+  Flower2,
+  Lock,
+  PencilLine,
   Sparkles,
+  TreeDeciduous,
   Trophy,
 } from "lucide-react";
 import {
@@ -27,6 +31,7 @@ import {
   claimLearner,
   deleteMyData,
   exportMyData,
+  getAchievements,
   getLegalVersions,
   getPrivacySettings,
   forgetLearnerKey,
@@ -1021,6 +1026,61 @@ function PrivacySettingsCard({ userEmail, onDeleted }) {
   );
 }
 
+const ACHIEVEMENT_ICONS = {
+  sparkles: Sparkles,
+  trophy: Trophy,
+  pencil: PencilLine,
+  route: Route,
+  flower: Flower2,
+  tree: TreeDeciduous,
+};
+
+// Real achievements from /api/achievements: locked until earned, with
+// progress toward multi-step ones. Nothing is shown as earned that wasn't.
+function AchievementsPanel({ userEmail }) {
+  const [state, setState] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getAchievements(userEmail)
+      .then(setState)
+      .catch((problem) => setError(problem?.userMessage || "Couldn't load achievements."));
+  }, [userEmail]);
+
+  if (error) return <p className="error-note">{error}</p>;
+  if (!state) return <p className="source-note">Loading achievements...</p>;
+
+  const earned = state.achievements.filter((item) => item.unlocked).length;
+
+  return (
+    <>
+      <p className="source-note">
+        {state.remember_progress
+          ? `${earned} of ${state.achievements.length} earned.`
+          : "Progress saving is off, so achievements can't be earned. Turn on \"Remember my progress\" on your Profile page to start."}
+      </p>
+      <div className="achievement-grid">
+        {state.achievements.map((item) => {
+          const Icon = item.unlocked ? ACHIEVEMENT_ICONS[item.icon] || Trophy : Lock;
+          return (
+            <div
+              className={`achievement-card ${item.unlocked ? "is-unlocked" : "is-locked"}`}
+              key={item.achievement_id}
+            >
+              <Icon size={20} />
+              <strong>{item.title}</strong>
+              <span>{item.description}</span>
+              <span className="achievement-status">
+                {item.unlocked ? "Earned" : item.target > 1 ? `${item.progress} / ${item.target}` : "Locked"}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 function PlaceholderPage({ title, children }) {
   return (
     <section className="placeholder-page">
@@ -1244,23 +1304,7 @@ export default function App() {
           {currentPage === "achievements" && (
             <PageFrame pageId="achievements">
               <PlaceholderPage title="Achievements">
-                <div className="achievement-grid">
-                  <div className="achievement-card">
-                    <Trophy size={20} />
-                    <strong>First Door Opened</strong>
-                    <span>Build your first OpenDoor lesson.</span>
-                  </div>
-                  <div className="achievement-card">
-                    <Sparkles size={20} />
-                    <strong>Spark</strong>
-                    <span>Ask your first quick question.</span>
-                  </div>
-                  <div className="achievement-card">
-                    <Route size={20} />
-                    <strong>Fresh Torch</strong>
-                    <span>Start a new lightweight session.</span>
-                  </div>
-                </div>
+                <AchievementsPanel userEmail={userEmail} />
               </PlaceholderPage>
             </PageFrame>
           )}
