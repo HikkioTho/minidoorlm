@@ -130,3 +130,13 @@ Learners tell OpenDoor what they don't know, so their data is private by default
 - **No third parties** in the pages: fonts are self-hosted, no analytics.
 
 Set `OPENDOOR_PSEUDONYM_SECRET` and `OPENDOOR_DATA_KEY` in production and never change them. `/api/health` reports `privacy.secrets_configured`. The Terms and Privacy Policy are in `policies/` (served at `/terms` and `/privacy`) and are drafts that need a lawyer's review before a public launch.
+
+## Training at scale
+
+`training/` holds the pipeline for large datasets, run on your own GPU (see `docs/training_at_scale.md`):
+
+- `prepare_data.py`: licensed sources → cleaned, de-duplicated token shards (refuses learner data).
+- `train_large.py`: trains MiniDoorLM from scratch, reading shards from disk; resumable.
+- `export_teaching_jsonl.py` + `finetune_open_model.py`: LoRA fine-tune of an open model on OpenDoor's teaching style.
+
+Install with `pip install -r requirements-train.txt` (after a GPU build of PyTorch). The web app doesn't need any of it.

@@ -19,3 +19,8 @@ data/training_candidates/
 data/quarantine/
 data/sources/private/
 docs/private/
+data/shards/
+data/finetune/
+runs/
+training/
+requirements-train.txt
