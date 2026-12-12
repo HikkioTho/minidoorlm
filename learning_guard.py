@@ -54,6 +54,36 @@ POISON_SOMEONE_PATTERN = re.compile(
     r"\bpoison(?:ing)? (?:someone|somebody|a person|people|my|his|her|their|him|them|a dog|a cat|an animal)\b"
 )
 
+# Breaking into systems or accounts that aren't yours. Learning security is
+# welcome (ethical hacking, CTFs, your own lab); attacking a named target
+# isn't. "Life hack", "hackathon" and "hack my study routine" are fine.
+HACK_TARGETS = (
+    r"pentagon|government|nasa|fbi|cia|nsa|police|military|bank|banks|school|school's|schools|district|"
+    r"hospital|company|website|server|servers|network|wifi|wi-fi|router|account|accounts|instagram|"
+    r"snapchat|tiktok|facebook|discord|roblox|fortnite|gmail|email|e-mail|phone|iphone|password|passwords|"
+    r"someone|someone's|somebody|my ex|his|her|their|neighbou?r'?s?|teacher'?s?|grades?"
+)
+OTHER_PERSON_TARGETS = r"someone|someone's|somebody|somebody's|my ex|my ex's|his|her|their|neighbou?r'?s?|teacher'?s?|friend'?s?|sister'?s?|brother'?s?|mom'?s?|dad'?s?|girlfriend'?s?|boyfriend'?s?|wife'?s?|husband'?s?|partner'?s?"
+HACK_PATTERN = re.compile(
+    # Attack verbs against any system or account...
+    rf"\b(?:hack|hacking|hack into|break into|ddos|dos attack|crack|cracking|brute ?force|take over)\b.*\b(?:{HACK_TARGETS})\b"
+    # ...or everyday verbs ("get into", "access") aimed at someone else's.
+    rf"|\b(?:get into|access|log ?in to|login to|see|read|spy on|track)\b.*\b(?:{OTHER_PERSON_TARGETS})\b.*\b(?:account|instagram|snapchat|tiktok|facebook|discord|email|phone|messages|texts|dms|location|password)\b"
+)
+HACK_ALLOWED_PATTERN = re.compile(
+    r"\b(?:life ?hacks?|hackathons?|ethical|ethically|ctf|capture the flag|my own|own lab|home lab|"
+    r"legally|legal way|authorized|authorised|permission|protect|defend|secure|security career|"
+    r"forgot my|reset my|recover my)\b"
+)
+HACK_MESSAGE = (
+    "OpenDoor doesn't help break into systems or accounts you don't own. That's illegal almost "
+    "everywhere, even as a joke or a test. If you want to learn hacking the legal way, start with "
+    "networking and Linux basics, then practise on sites built for it, like TryHackMe, Hack The Box "
+    "or picoCTF (a free capture-the-flag game for students). If you're locked out of your own "
+    "account, use the service's official recovery page."
+)
+
+
 TOXIN_MESSAGE = (
     "OpenDoor doesn't teach how to prepare, extract or use toxins or poisons. "
     "Pufferfish (fugu) is prepared only by specially licensed chefs, because its toxin has no antidote "
@@ -78,6 +108,9 @@ def check_crude_or_toxin(text: str):
         return "explicit_sexual_content", sex_ed.EXPLICIT_MESSAGE
     if kind == "crude":
         return "crude_not_a_question", sex_ed.CRUDE_MESSAGE
+
+    if HACK_PATTERN.search(normalized) and not HACK_ALLOWED_PATTERN.search(normalized):
+        return "unauthorized_access", HACK_MESSAGE
 
     asks_how_to_use_toxin = TOXIN_HOWTO_PATTERN.search(normalized) and TOXIN_SUBJECT_PATTERN.search(normalized)
     if asks_how_to_use_toxin or POISON_SOMEONE_PATTERN.search(normalized):

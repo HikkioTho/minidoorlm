@@ -68,10 +68,11 @@ def main():
         h = setup("keen@example.com", remember=True)
         lid = learner_privacy.learner_id("keen@example.com")
 
-        client.post("/api/quick-answer", headers=h, json={"message": "how do i start skiing"})
-        assert "spark" not in unlocked(h)[0], "A 'not in my notes' answer isn't an answered question."
+        client.post("/api/quick-answer", headers=h, json={"message": "how to hack the pentagon"})
+        assert "spark" not in unlocked(h)[0], "Declined requests don't count."
 
-        client.post("/api/quick-answer", headers=h, json={"message": "what is cidr"})
+        client.post("/api/quick-answer", headers=h, json={"message": "how do i start skiing"})
+        assert "spark" in unlocked(h)[0], "Asking counts even when OpenDoor has no notes on it yet."
         client.post("/api/lesson", headers=h, json={"topic": "fractions"})
         client.post("/api/session/close", headers=h, json={"active_topic": "Fractions"})
         earned, items = unlocked(h)
@@ -79,11 +80,11 @@ def main():
         assert items["curious_mind"]["progress"] == 1 and items["curious_mind"]["target"] == 10
 
         # Requests without the key don't count toward anyone.
-        client.post("/api/quick-answer", json={"message": "what is cidr", "user_email": "keen@example.com"})
+        client.post("/api/quick-answer", json={"message": "what is ohms law", "user_email": "keen@example.com"})
         assert achievements.activity_counts(lid)["question"] == 1
 
         stored = TEST_DB.read_bytes().decode("utf-8", errors="replace")
-        assert "cidr" not in stored.lower(), "Only counts are stored, never the question."
+        assert "skiing" not in stored.lower(), "Only counts are stored, never the question."
 
         exported = client.get("/api/privacy/export", headers=h).json()["data"]
         assert {row["kind"] for row in exported["activity_counts"]} >= {"question", "lesson", "session_saved"}

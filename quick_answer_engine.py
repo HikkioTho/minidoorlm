@@ -401,6 +401,10 @@ def build_unknown_quick_answer(message: str) -> QuickAnswer:
     topic = intent.clean_topic
     if len(topic) > 60:
         topic = topic[:57].rstrip() + "..."
+    # It sits mid-sentence: "notes on how to...", not "notes on How to...".
+    # Words in all caps (CIDR, SQL) keep their case.
+    if topic[:1].isupper() and not topic.split(" ", 1)[0].isupper():
+        topic = topic[0].lower() + topic[1:]
 
     return QuickAnswer(
         answer_type="unknown_quick_answer",
