@@ -158,6 +158,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--compile", action="store_true", help="torch.compile the model (faster on Linux GPUs).")
     parser.add_argument("--resume", action="store_true", help="Continue from <out>/latest.pt.")
     parser.add_argument("--seed", type=int, default=1337)
+    parser.add_argument("--max-passes", type=float, default=50,
+                        help="Refuse runs that would pass over the training data more times than this.")
     args = parser.parse_args(argv)
 
     from tokenizers import Tokenizer
@@ -227,6 +229,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         f"{train_data.tokens:,} train tokens | {tokens_per_step:,} tokens per step | "
         f"~{tokens_per_step * args.max_steps / max(train_data.tokens, 1):.1f} passes over the data"
     )
+
+    # Far too little data for the run: the model would just memorize it.
+    passes = tokens_per_step * args.max_steps / max(train_data.tokens, 1)
+    if passes > args.max_passes:
+        suggested = max(1, int(3 * train_data.tokens / tokens_per_step))
+        raise SystemExit(
+            f"\nStopped before training: this run would go over the data ~{passes:,.0f} times, so the model "
+            f"would memorize it instead of learning.\n"
+            f"  - Add much more licensed text to your sources and prepare the data again (aim for 1-3 passes), or\n"
+            f"  - for a quick test on this data, use --max-steps {suggested} (about 3 passes).\n"
+            f"  - To run it anyway, raise --max-passes."
+        )
 
     stop_requested = False
 
