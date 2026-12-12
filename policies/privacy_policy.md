@@ -1,6 +1,6 @@
 # OpenDoor Privacy Policy
 
-Version 2026-12-10 · Draft for the friends beta. [OPERATOR NAME] must review this with a lawyer before a public launch.
+Version 2026-12-11 · Draft for the friends beta. [OPERATOR NAME] must review this with a lawyer before a public launch.
 
 When you learn with OpenDoor, you tell it what you don't know yet. We treat that as private. This policy says exactly what OpenDoor keeps, why, and how you control it. It covers the OpenDoor web app and its API.
 
@@ -26,6 +26,7 @@ When you learn with OpenDoor, you tell it what you don't know yet. We treat that
 - The topics you practise, your mastery and review schedule for each, and a record of each graded answer (right, partly right, or wrong).
 - Notes about specific mistakes you made, so OpenDoor can help with them. These are encrypted.
 - A short summary of your last session, so OpenDoor can pick up where you left off. This is encrypted.
+- How many questions, lessons, homework reviews and saved sessions you've had, for achievements. Only the counts are kept, never what you asked.
 
 **Feedback you choose to send** is stored with your scrambled code, not your email.
 

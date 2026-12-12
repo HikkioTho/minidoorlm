@@ -51,7 +51,7 @@ from typing import Any, Dict, List, Optional
 from beta_config import get_beta_config
 
 TERMS_VERSION = "2026-12-10"
-PRIVACY_VERSION = "2026-12-10"
+PRIVACY_VERSION = "2026-12-11"
 
 DEFAULT_RETENTION_DAYS = 180
 RETENTION_CHOICES = (30, 90, 180, 365)
@@ -377,6 +377,7 @@ def export_learner_data(record: LearnerRecord) -> Dict[str, Any]:
         "growth_concepts": [],
         "growth_events": [],
         "misconceptions": [],
+        "activity_counts": [],
         "session_snapshots": [],
     }
 
@@ -384,7 +385,7 @@ def export_learner_data(record: LearnerRecord) -> Dict[str, Any]:
     if db_path.exists():
         with sqlite3.connect(db_path) as connection:
             connection.row_factory = sqlite3.Row
-            for table in ("growth_concepts", "growth_events", "misconceptions"):
+            for table in ("growth_concepts", "growth_events", "misconceptions", "activity_counts"):
                 if _table_exists(connection, table):
                     rows = [dict(row) for row in connection.execute(f"SELECT * FROM {table} WHERE user_id = ?;", (lid,))]
                     for row in rows:
@@ -405,12 +406,12 @@ def export_learner_data(record: LearnerRecord) -> Dict[str, Any]:
 def delete_learning_data(lid: str) -> Dict[str, int]:
     """Erase every learning record for this learner. Keeps the account row."""
 
-    counts = {"growth_concepts": 0, "growth_events": 0, "misconceptions": 0, "session_snapshots": 0}
+    counts = {"growth_concepts": 0, "growth_events": 0, "misconceptions": 0, "activity_counts": 0, "session_snapshots": 0}
 
     db_path = _learning_db_path()
     if db_path.exists():
         with sqlite3.connect(db_path) as connection:
-            for table in ("growth_concepts", "growth_events", "misconceptions"):
+            for table in ("growth_concepts", "growth_events", "misconceptions", "activity_counts"):
                 if _table_exists(connection, table):
                     counts[table] = connection.execute(f"DELETE FROM {table} WHERE user_id = ?;", (lid,)).rowcount
             connection.commit()

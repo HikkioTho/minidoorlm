@@ -228,6 +228,24 @@ def optional_learner(request: Request, fallback_email: Optional[str] = None):
         return None
 
 
+def count_activity(request: Request, kind: str, fallback_email: Optional[str] = None) -> None:
+    """Add one to this learner's achievement count for ``kind`` -- only when
+    the request carries their device key and they turned progress saving
+    on. Counts only; never what was asked (see achievements.py)."""
+
+    learner = optional_learner(request, fallback_email)
+    if learner is None or not learner.remember_progress:
+        return
+
+    try:
+        from achievements import record_activity
+
+        record_activity(learner.learner_id, kind)
+    except Exception:
+        # Achievements are best-effort; they must never break an answer.
+        pass
+
+
 def to_dict(value: Any) -> Any:
     if value is None:
         return None
@@ -677,7 +695,7 @@ def resolve_misconception_endpoint(
 
 
 @app.post("/api/quick-answer")
-def quick_answer(payload: QuickAnswerRequest) -> Dict[str, Any]:
+def quick_answer(payload: QuickAnswerRequest, request: Request) -> Dict[str, Any]:
     message = validate_text_field(
         "message",
         payload.message,
@@ -714,6 +732,9 @@ def quick_answer(payload: QuickAnswerRequest) -> Dict[str, Any]:
         # learner as part of their answer.
         formatted = format_quick_answer(result)
 
+        if getattr(result, "answer_type", "") not in {"unknown_quick_answer", "clarification"}:
+            count_activity(request, "question", payload.user_email)
+
         return {
             "status": "answered",
             "title": getattr(result, "title", "Quick Answer"),
@@ -734,7 +755,7 @@ def quick_answer(payload: QuickAnswerRequest) -> Dict[str, Any]:
 
 
 @app.post("/api/lesson")
-def build_lesson(payload: LessonRequest) -> Dict[str, Any]:
+def build_lesson(payload: LessonRequest, request: Request) -> Dict[str, Any]:
     topic = validate_text_field(
         "topic",
         payload.topic,
@@ -778,6 +799,7 @@ def build_lesson(payload: LessonRequest) -> Dict[str, Any]:
             owner_email=user_email,
         )
         assignment = build_assignment(profile=profile, topic=topic, source_chunks=[])
+        count_activity(request, "lesson", payload.user_email)
 
         return {
             "status": "built",
@@ -845,6 +867,7 @@ def homework_review(payload: HomeworkReviewRequest, request: Request) -> Dict[st
                 evidence_type="homework_review",
                 note=review.label,
             )
+            count_activity(request, "homework_review", payload.user_email)
         except Exception:
             # Growth tracking is best-effort: a storage problem here should
             # never block returning the homework review itself.
@@ -999,12 +1022,28 @@ def close_session(payload: SessionCloseRequest, request: Request) -> Dict[str, A
         recent_events=recent_events,
         next_best_action=next_best_action,
     )
+    count_activity(request, "session_saved", payload.user_email)
 
     return {
         "ok": True,
         "status": "saved",
         "session_id": snapshot.session_id,
         "message": "Session snapshot saved. The next fresh session will resume from here.",
+    }
+
+
+@app.get("/api/achievements")
+def achievements_endpoint(request: Request) -> Dict[str, Any]:
+    """This learner's achievements, from real activity counts and growth.
+    With progress saving off, all are locked and the response says why."""
+
+    from achievements import list_achievements
+
+    _, learner = require_learner(request)
+    return {
+        "ok": True,
+        "remember_progress": learner.remember_progress,
+        "achievements": list_achievements(learner.learner_id if learner.remember_progress else None),
     }
 
 

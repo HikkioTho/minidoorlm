@@ -903,6 +903,31 @@ button:disabled {
   color: var(--danger);
 }
 
+.achievement-card.is-locked {
+  opacity: 0.55;
+}
+
+.achievement-card.is-unlocked {
+  border-color: var(--accent);
+}
+
+.achievement-card.is-unlocked svg {
+  color: var(--accent);
+}
+
+.achievement-status {
+  margin-top: var(--space-2);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-dim);
+}
+
+.achievement-card.is-unlocked .achievement-status {
+  color: var(--accent);
+}
+
 /* ---------- Responsive: tablet ---------- */
 
 @media (max-width: 1080px) {

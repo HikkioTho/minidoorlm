@@ -212,6 +212,21 @@ export function acceptNewTerms(email) {
   return postJson("/api/learner/accept-terms", {}, { headers: learnerHeaders(email) });
 }
 
+export function getAchievements(email) {
+  if (MOCK_MODE) {
+    return mockDelay({
+      ok: true,
+      remember_progress: true,
+      achievements: [
+        { achievement_id: "spark", title: "Spark", description: "Ask your first question.", icon: "sparkles", unlocked: true, progress: 1, target: 1 },
+        { achievement_id: "first_door", title: "First Door Opened", description: "Build your first lesson.", icon: "trophy", unlocked: false, progress: 0, target: 1 },
+        { achievement_id: "curious_mind", title: "Curious Mind", description: "Ask 10 questions.", icon: "sparkles", unlocked: false, progress: 4, target: 10 },
+      ],
+    });
+  }
+  return getJson("/api/achievements", learnerHeaders(email));
+}
+
 export function getPrivacySettings(email) {
   if (MOCK_MODE) {
     return mockDelay({ ok: true, remember_progress: true, retention_days: 180, retention_choices: [30, 90, 180, 365] });
@@ -279,10 +294,11 @@ export function askQuickAnswer(message, userEmail) {
     });
   }
 
-  return postJson("/api/quick-answer", {
-    message,
-    user_email: userEmail,
-  });
+  return postJson(
+    "/api/quick-answer",
+    { message, user_email: userEmail },
+    { headers: learnerHeaders(userEmail) },
+  );
 }
 
 export function buildLesson(topic, level, goal, userEmail) {
@@ -296,13 +312,11 @@ export function buildLesson(topic, level, goal, userEmail) {
     });
   }
 
-  return postJson("/api/lesson", {
-    topic,
-    level,
-    goal,
-    user_email: userEmail,
-    use_sources: true,
-  });
+  return postJson(
+    "/api/lesson",
+    { topic, level, goal, user_email: userEmail, use_sources: true },
+    { headers: learnerHeaders(userEmail) },
+  );
 }
 
 export function reviewHomework(topic, response, userEmail) {
