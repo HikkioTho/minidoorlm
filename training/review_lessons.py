@@ -108,6 +108,13 @@ def show(row: Dict, index: int, total: int) -> None:
     print("-" * 72)
     print(response_of(row))
     print("-" * 72)
+    critique = row.get("critique")
+    if critique and critique.get("flagged"):
+        print(color("Fact-check flagged (a hint, not a verdict; check against a trusted source):", YELLOW))
+        for line in critique.get("text", "").splitlines():
+            print(color(f"    {line}", YELLOW))
+    elif critique:
+        print(color("Fact-check: nothing flagged (still check the facts yourself).", DIM))
     if report.ok:
         print(color(f"Format OK ({report.score}/100)", GREEN))
     for error in report.errors:
@@ -125,6 +132,8 @@ def main() -> int:
 
     rows = load_rows(args.queue)
     pending = [i for i, r in enumerate(rows) if r.get("status", "pending") == "pending"]
+    # Flagged drafts first: they need the most attention while you're fresh.
+    pending.sort(key=lambda i: not rows[i].get("critique", {}).get("flagged", False))
     if not pending:
         print("Nothing pending in this queue.")
         return 0
