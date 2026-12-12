@@ -35,7 +35,8 @@ tmp/
 
 # Large-scale training outputs (big; keep them out of git)
 data/shards/
-data/finetune/
+data/finetune/*
+!data/finetune/approved.jsonl
 runs/
 *.bin
 *.safetensors

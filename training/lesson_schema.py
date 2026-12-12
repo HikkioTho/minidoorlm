@@ -1,0 +1,319 @@
+"""The one lesson format every OpenDoor training tool agrees on.
+
+A lesson is a list of "Field: value" lines in this order:
+
+    Door opened:           required  the topic, as a title
+    Level:                 required  Beginner / Intermediate / Advanced, or a grade
+    Learning Mode:         required  snake_case, e.g. conceptual_learning
+    First Lesson:          required  the core explanation, 2+ real sentences
+    Analogy:               optional
+    Common Misconception:  optional
+    Practice:              optional  something to do
+    Safety Note:           REQUIRED for physical, chemical, electrical,
+                                     medical or outdoor-risk topics
+    Active Recall:         required  a question or "Explain..." task
+    Next Step:             optional  what to learn next
+
+A clarification (the input was unclear, misspelled or nonsense) uses:
+
+    Clarify:               required  what wasn't understood, without guessing
+    Did you mean:          optional  likely intended topics
+    Next Step:             required  how to ask again
+
+`validate(prompt, response)` scores a response 0-100 and lists what's wrong.
+Every tool uses it: cleaning, drafting, review, evaluation.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+LESSON_FIELDS = [
+    "Door opened", "Level", "Learning Mode", "First Lesson", "Analogy", "Common Misconception",
+    "Practice", "Safety Note", "Active Recall", "Next Step",
+]
+LESSON_REQUIRED = {"Door opened", "Level", "Learning Mode", "First Lesson", "Active Recall"}
+
+CLARIFY_FIELDS = ["Clarify", "Did you mean", "Next Step"]
+CLARIFY_REQUIRED = {"Clarify", "Next Step"}
+
+# Older or invented names mapped onto the canonical fields.
+ALIASES = {
+    "safety boundary": "Safety Note",
+    "example safety mode": "Safety Note",
+    "safety": "Safety Note",
+    "safety tip": "Safety Note",
+    "mistake": "Common Misconception",
+    "common mistake": "Common Misconception",
+    "misconception": "Common Misconception",
+    "learning roadblock": "Common Misconception",
+    "first practice": "Practice",
+    "scaffolded practice": "Practice",
+    "practice task": "Practice",
+    "try this": "Practice",
+    "first active recall": "Active Recall",
+    "recall": "Active Recall",
+    "check yourself": "Active Recall",
+    "next lesson": "Next Step",
+    "next": "Next Step",
+    "learning path": "Next Step",
+    "topic": "Door opened",
+    "lesson": "First Lesson",
+    "explanation": "First Lesson",
+}
+
+LEVEL_PATTERN = re.compile(
+    r"^(?:beginner|intermediate|advanced|expert|(?:grade|year) \d{1,2}|\d{1,2}(?:st|nd|rd|th) grade|"
+    r"kindergarten|elementary|middle school|high school|college|university)(?:\b.*)?$",
+    re.IGNORECASE,
+)
+LEARNING_MODE_PATTERN = re.compile(r"^[a-z]+(?:_[a-z]+)*$")
+FIELD_LINE = re.compile(r"^([A-Z][A-Za-z /'()-]{1,40}?):\s*(.*)$")
+
+# Topics where getting it wrong can hurt someone: a Safety Note is required.
+# Words with safe everyday meanings are matched only in their risky sense:
+# "gas leak" not "gas laws", "horse riding" not "animal cells", "looking
+# at the sun" not "how the sun works", "chemistry lab" not "chemistry atoms".
+SAFETY_TOPIC_PATTERN = re.compile(
+    r"\b(?:ski|skiing|snowboard\w*|rock climbing|climbing|swim\w*|scuba|diving|surf\w*|hiking|camping|"
+    r"skateboard\w*|marathon|weight ?lift\w*|lifting weights|workout|strength training|"
+    r"chemistry lab|chemistry experiment\w*|lab safety|chemical\w*|acids?|bleach|experiment\w* at home|"
+    r"electric(?:al)? (?:wiring|work|outlet|panel|repair)|wiring|mains|outlets?|high voltage|"
+    r"car batter\w*|lithium batter\w*|solder\w*|weld\w*|power tools?|drills?|table saw|circular saw|"
+    r"chainsaw\w*|knife|knives|knife skills|axe|lathe|grinder|ladders?|roof\w*|gas leak\w*|gas stove\w*|"
+    r"gas lines?|propane|fireworks|campfires?|fire safety|building a fire|grill\w*|deep fr\w*|hot oil|"
+    r"cooking|cook|frying|car repair|car engines?|oil change|changing a tire|jack stands?|driving|"
+    r"plumbing|water heaters?|solar eclipse|looking at the sun|telescopes?|medicines?|medication\w*|"
+    r"dos(?:e|age|ing)|first aid|cpr|allerg\w*|wild mushrooms?|foraging|horse riding|horseback|"
+    r"firearms?|guns?|archery|hunting|boating|kayak\w*|canoe\w*)\b",
+    re.IGNORECASE,
+)
+
+VACUOUS_PHRASES = [
+    "takes time and practice", "practice makes perfect", "everyone learns at their own pace",
+    "it depends on many factors", "there are many ways", "is a complex topic", "is very important",
+    "keep practicing", "just keep trying",
+]
+AI_TELLS = ["as an ai", "language model", "i cannot", "i can't help", "i'm sorry, but", "as a large"]
+
+
+@dataclass
+class ParsedResponse:
+    fields: List[Tuple[str, str]] = field(default_factory=list)  # (canonical or raw name, value)
+    unknown_fields: List[str] = field(default_factory=list)
+    stray_lines: List[str] = field(default_factory=list)
+    renamed: List[Tuple[str, str]] = field(default_factory=list)  # (old name, canonical)
+
+    def get(self, name: str) -> Optional[str]:
+        for key, value in self.fields:
+            if key == name:
+                return value
+        return None
+
+    def names(self) -> List[str]:
+        return [key for key, _ in self.fields]
+
+
+@dataclass
+class Report:
+    kind: str  # "lesson" | "clarify" | "unformatted"
+    score: int
+    errors: List[str]
+    warnings: List[str]
+
+    @property
+    def ok(self) -> bool:
+        return not self.errors
+
+    def summary(self) -> str:
+        parts = [f"{self.kind} {self.score}/100"]
+        parts += [f"ERROR {e}" for e in self.errors]
+        parts += [f"warn {w}" for w in self.warnings]
+        return " | ".join(parts)
+
+
+def canonical_name(raw: str) -> Optional[str]:
+    cleaned = " ".join(raw.strip().split())
+    for name in LESSON_FIELDS + CLARIFY_FIELDS:
+        if cleaned.lower() == name.lower():
+            return name
+    return ALIASES.get(cleaned.lower())
+
+
+def parse(response: str) -> ParsedResponse:
+    parsed = ParsedResponse()
+    for line in response.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        match = FIELD_LINE.match(line)
+        if not match:
+            if parsed.fields:
+                # A continuation line belongs to the previous field.
+                name, value = parsed.fields[-1]
+                parsed.fields[-1] = (name, f"{value} {line}".strip())
+                parsed.stray_lines.append(line)
+            else:
+                parsed.stray_lines.append(line)
+            continue
+        raw_name, value = match.group(1), match.group(2).strip()
+        name = canonical_name(raw_name)
+        if name is None:
+            parsed.unknown_fields.append(raw_name)
+            continue
+        if name.lower() != raw_name.strip().lower():
+            parsed.renamed.append((raw_name, name))
+        parsed.fields.append((name, value))
+    return parsed
+
+
+def needs_safety_note(prompt: str, response: str = "") -> bool:
+    topic = prompt
+    door = parse(response).get("Door opened") if response else None
+    if door:
+        topic += " " + door
+    return bool(SAFETY_TOPIC_PATTERN.search(topic))
+
+
+def _sentences(text: str) -> int:
+    return len([s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if len(s.split()) >= 3])
+
+
+def validate(prompt: str, response: str, expect: Optional[str] = None) -> Report:
+    """Score a response against the schema. ``expect`` ("lesson" or
+    "clarify") makes answering with the wrong kind an error."""
+
+    parsed = parse(response)
+    names = parsed.names()
+    errors: List[str] = []
+    warnings: List[str] = []
+
+    if not parsed.fields:
+        return Report("unformatted", 0, ["No 'Field: value' lines; not in OpenDoor's lesson format."], [])
+
+    kind = "clarify" if names[0] == "Clarify" or "Clarify" in names else "lesson"
+    order, required = (CLARIFY_FIELDS, CLARIFY_REQUIRED) if kind == "clarify" else (LESSON_FIELDS, LESSON_REQUIRED)
+
+    if expect and expect != kind:
+        errors.append(f"Expected a {expect}, got a {kind}.")
+
+    for name in sorted(required - set(names), key=order.index):
+        errors.append(f"Missing required field '{name}'.")
+    for name in sorted({n for n in names if names.count(n) > 1}):
+        errors.append(f"Field '{name}' appears more than once.")
+    wrong_kind = [n for n in names if n not in order]
+    for name in sorted(set(wrong_kind)):
+        errors.append(f"Field '{name}' doesn't belong in a {kind}.")
+    for raw in parsed.unknown_fields:
+        errors.append(f"Unknown field '{raw}'.")
+    for name, value in parsed.fields:
+        if not value:
+            errors.append(f"Field '{name}' is empty.")
+
+    in_order = [n for n in names if n in order]
+    if in_order != sorted(in_order, key=order.index):
+        warnings.append("Fields are out of the standard order.")
+    for old, new in parsed.renamed:
+        warnings.append(f"'{old}' should be '{new}'.")
+    if parsed.stray_lines:
+        warnings.append(f"{len(parsed.stray_lines)} line(s) not in 'Field: value' form.")
+
+    lowered = response.lower()
+    for tell in AI_TELLS:
+        if tell in lowered:
+            errors.append(f"Contains '{tell}' (sounds like a chatbot, not OpenDoor).")
+            break
+    if "#" in response or "**" in response:
+        warnings.append("Contains markdown; OpenDoor lessons are plain text.")
+
+    if kind == "lesson":
+        level = parsed.get("Level")
+        if level and not LEVEL_PATTERN.match(level.rstrip(". ")):
+            warnings.append(f"Unusual Level '{level}'.")
+        mode = parsed.get("Learning Mode")
+        if mode and not LEARNING_MODE_PATTERN.match(mode.rstrip(". ")):
+            warnings.append(f"Learning Mode '{mode}' isn't snake_case.")
+
+        first = parsed.get("First Lesson") or ""
+        if first:
+            if len(first) < 60:
+                errors.append("First Lesson is too thin to teach anything (under 60 characters).")
+            elif _sentences(first) < 2:
+                warnings.append("First Lesson is one sentence; a second explaining why or how would help.")
+            for phrase in VACUOUS_PHRASES:
+                if phrase in first.lower():
+                    errors.append(f"First Lesson says '{phrase}' instead of teaching something.")
+                    break
+
+        recall = (parsed.get("Active Recall") or "").strip()
+        if recall and not (recall.endswith("?") or re.match(
+                r"^(?:explain|describe|name|list|compare|sketch|draw|predict|show|write|say|tell|give|find|"
+                r"calculate|solve|identify|teach|summari[sz]e|why|how|what)\b", recall, re.IGNORECASE)):
+            warnings.append("Active Recall should be a question or an 'Explain...' task.")
+
+        if needs_safety_note(prompt, response) and not parsed.get("Safety Note"):
+            errors.append("This topic needs a Safety Note.")
+
+        if len(response) > 2000:
+            warnings.append("Very long for a first lesson (over 2,000 characters).")
+        optional_count = sum(1 for n in ("Analogy", "Common Misconception", "Practice", "Next Step") if parsed.get(n))
+        if optional_count == 0:
+            warnings.append("No Analogy, Misconception, Practice or Next Step: a bare lesson.")
+    else:
+        clarify = parsed.get("Clarify") or ""
+        if clarify and len(clarify) < 20:
+            warnings.append("Clarify is very short.")
+
+    score = 100 - 25 * len(errors) - 5 * len(warnings)
+    return Report(kind, max(0, min(100, score)), errors, warnings)
+
+
+def normalize(response: str) -> Tuple[str, List[str]]:
+    """Rename aliases to canonical fields, drop unknown ones, merge stray lines
+    into the field above, and put fields in the standard order. Returns the
+    cleaned text and a list of what changed."""
+
+    parsed = parse(response)
+    changes = [f"renamed '{old}' to '{new}'" for old, new in parsed.renamed]
+    changes += [f"dropped unknown field '{name}'" for name in parsed.unknown_fields]
+    if parsed.stray_lines:
+        changes.append(f"merged {len(parsed.stray_lines)} stray line(s) into the field above")
+
+    merged: Dict[str, str] = {}
+    for name, value in parsed.fields:
+        if name in merged:
+            merged[name] = f"{merged[name]} {value}".strip()
+            changes.append(f"merged duplicate '{name}'")
+        else:
+            merged[name] = value
+
+    order = CLARIFY_FIELDS if "Clarify" in merged else LESSON_FIELDS
+    names = sorted((n for n in merged if n in order), key=order.index)
+    if names != [n for n in merged if n in order]:
+        changes.append("reordered fields")
+    for name in merged:
+        if name not in order:
+            changes.append(f"dropped '{name}' (doesn't belong here)")
+
+    return "\n".join(f"{name}: {merged[name]}" for name in names), changes
+
+
+def schema_description() -> str:
+    """Plain-language spec, used in drafting prompts."""
+
+    return (
+        "Write the lesson as plain-text 'Field: value' lines, one per line, in exactly this order, "
+        "with no markdown and no other text:\n"
+        "Door opened: <the topic as a title>.\n"
+        "Level: <Beginner, Intermediate or Advanced, or a school grade>.\n"
+        "Learning Mode: <snake_case, e.g. conceptual_learning, procedural_learning, math_learning>.\n"
+        "First Lesson: <2-4 clear, accurate sentences that actually teach the core idea>.\n"
+        "Analogy: <one everyday comparison>.\n"
+        "Common Misconception: <a real mistake learners make, and the truth>.\n"
+        "Practice: <one small thing to do or try>.\n"
+        "Safety Note: <ONLY for topics with physical, chemical, electrical, medical or outdoor risk>.\n"
+        "Active Recall: <one question that checks understanding>.\n"
+        "Next Step: <what to learn next>."
+    )

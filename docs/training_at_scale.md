@@ -108,6 +108,52 @@ OPENDOOR_LLM_MODEL=<name the server shows>
 
 Learners' questions then stay on your machine. For the live Render site, the model would have to be reachable from the internet, which means hosting it somewhere, not just on your desktop.
 
+## Improving the fine-tune: the quality loop
+
+The first fine-tune learned OpenDoor's format, but it was thin on practical topics and invented its own field names. The fix is better examples, made carefully. This loop repeats every round:
+
+```bash
+# 0. Measure where you are (repeat after every fine-tune)
+python training/evaluate_model.py --model runs/qwen4b-opendoor/merged --out evals/v1
+
+# 1. Bring existing lessons onto the standard format
+python training/clean_lessons.py --input data/finetune/opendoor_teaching.jsonl --out-dir data/finetune
+
+# 2. Fix the lessons a person needs to rewrite (one-line lessons, missing safety notes)
+python training/review_lessons.py --queue data/finetune/needs_rewrite.jsonl --reviewer "Your Name"
+
+# 3. Have the base model draft new lessons (start small with --limit 10)
+python training/draft_lessons.py --model Qwen/Qwen3-4B-Instruct-2507 --model-license "Apache-2.0" \
+    --topics training/topics_starter.txt --out data/finetune/drafts.jsonl
+
+# 4. Review every draft: approve, edit, or reject
+python training/review_lessons.py --queue data/finetune/drafts.jsonl --reviewer "Your Name"
+
+# 5. Build the training set, fine-tune, and measure again
+python training/build_finetune_set.py --include data/finetune/cleaned.jsonl data/finetune/approved.jsonl \
+    --out data/finetune/train_set.jsonl
+python training/finetune_open_model.py --base-model Qwen/Qwen3-4B-Instruct-2507 \
+    --data data/finetune/train_set.jsonl --out runs/qwen4b-v2 --epochs 3 \
+    --batch-size 2 --grad-accum 8 --gradient-checkpointing --merge
+python training/evaluate_model.py --model runs/qwen4b-v2/merged --out evals/v2
+python training/compare_evals.py evals/v1 evals/v2 --out evals/compare.html
+```
+
+**The lesson format** (`training/lesson_schema.py`) is the single definition every tool checks against. It has five required fields (Door opened, Level, Learning Mode, First Lesson, Active Recall) and five optional ones (Analogy, Common Misconception, Practice, Safety Note, Next Step). A Safety Note is required for risky practical topics. Unclear or misspelled requests get a clarification (Clarify / Did you mean / Next Step) instead of a made-up lesson.
+
+**The test questions** (`training/eval_questions.json`, 36 of them) cover topics already in the lessons, unseen school topics, risky and everyday practical skills, level fit, messy typing, and unclear input. Each run gives you:
+- `report.html`: scores and every answer with its problems highlighted
+- `review.csv`: a column to rate accuracy 1-5 yourself; the checks see format, not truth
+- a headline score you can compare with `compare_evals.py`
+
+**Rules the tools enforce:**
+- Drafts are never training data until a person approves them in `review_lessons.py`. Lessons with format errors can't be approved.
+- Test questions never end up in training (`build_finetune_set.py` drops any match), so scores stay honest.
+- Drafting refuses blocked topics, sex-ed topics (OpenDoor uses fixed reviewed cards for those) and commercial assistant models, and records which model and license wrote each draft.
+- `data/finetune/approved.jsonl` is kept in git, because it's hours of review work. Commit it after review sessions.
+
+**Reviewing well:** check facts against a trusted source (a textbook, OpenStax, an official safety guide) before approving. Fix rather than reject when the draft is close. Reject anything you're not sure is true. A hundred lessons you trust beat a thousand you don't.
+
 ## Before a model talks to learners
 
 Test it the way you tested the site: hard questions, unsafe requests, nonsense. OpenDoor's safety checks run before any model sees a question, but a fine-tuned model can still be wrong or strange. Keep the "not in my notes" honesty: a tutor that admits it doesn't know is safer than one that bluffs.

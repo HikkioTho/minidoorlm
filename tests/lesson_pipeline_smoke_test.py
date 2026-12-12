@@ -1,0 +1,221 @@
+"""The lesson-quality pipeline, end to end on a tiny stand-in model.
+
+  lesson_schema  -> catches the real problems from the first Qwen fine-tune
+                    (vacuous skiing lesson, no Safety Note, invented fields)
+                    and passes a good lesson
+  clean_lessons  -> fixes field names and order; routes thin lessons to review
+  draft_lessons  -> refuses commercial assistant models; skips blocked,
+                    sex-ed and test-question topics; resumes
+  review_lessons -> won't approve errors; edit then approve; reject; saves
+  build_finetune_set -> drops unreviewed/rejected drafts and test questions
+  evaluate_model + compare_evals -> run and write reports
+
+Model-dependent parts skip when transformers isn't installed.
+"""
+
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+TRAINING = REPO_ROOT / "training"
+sys.path.insert(0, str(TRAINING))
+sys.path.insert(0, str(REPO_ROOT))
+PY = sys.executable
+
+from lesson_schema import needs_safety_note, normalize, validate  # noqa: E402
+
+# Real answers from the first Qwen3-4B fine-tune (December 2026).
+REAL_SKIING = """Door opened: Skiing.
+Level: Beginner.
+Learning Mode: learning_skiing.
+First Lesson: Skiing takes time and practice.
+Common Misconception: You can't ski well if you fall.
+Learning Roadblock: Falling.
+First Practice: Use poles to stay balanced.
+Active Recall: What happens when you fall?"""
+
+REAL_VOLCANOES = """Door opened: Volcanoes.
+Level: Beginner.
+Learning Mode: scientific_learning.
+First Lesson: Volcanoes form when magma rises from deep within the Earth and erupts through the crust.
+Analogy: Think of magma like a hot soup bubbling up from a pot.
+Active Recall: Why do volcanoes form at plate boundaries?
+Common Misconception: Volcanoes form because of heat alone.
+Scaffolded Practice: Describe how magma moves from the mantle to the crust.
+Learning Path: Volcanoes > Magma > Plate Tectonics > Mantle Convection.
+Mistake: Confusing magma with lava.
+Next Lesson: Volcanoes form where tectonic plates move apart or collide.
+First Active Recall: Where does magma rise from?"""
+
+GOOD_LESSON = """Door opened: Snowboarding Basics.
+Level: Beginner.
+Learning Mode: procedural_learning.
+First Lesson: Snowboarding means riding sideways on one board with both feet strapped in. Beginners learn to balance on the heel edge and toe edge first, then link turns by shifting weight between them.
+Analogy: Edging is like leaning a bicycle into a turn; the tilt does the steering.
+Common Misconception: Leaning back feels safer, but it makes the board harder to control.
+Practice: On flat snow, strap in one foot and glide short distances to feel the edges.
+Safety Note: Wear a helmet and wrist guards, start on a gentle slope, and take a lesson from a qualified instructor.
+Active Recall: Why does shifting weight to your front foot help you turn?
+Next Step: Learn the falling leaf drill on the heel edge."""
+
+
+def run(*args, stdin=None, env=None, expect_ok=True):
+    result = subprocess.run([PY, *map(str, args)], capture_output=True, text=True, cwd=REPO_ROOT,
+                            input=stdin, env={**os.environ, **(env or {})})
+    if expect_ok and result.returncode != 0:
+        raise AssertionError(f"{args[0]} failed:\n{result.stdout[-2000:]}\n{result.stderr[-2000:]}")
+    return result
+
+
+def test_schema():
+    ski = validate("how do i start skiing", REAL_SKIING)
+    assert not ski.ok
+    assert any("takes time and practice" in e for e in ski.errors)
+    assert any("Safety Note" in e for e in ski.errors)
+
+    volcanoes = validate("Teach me how volcanoes form.", REAL_VOLCANOES)
+    assert any("more than once" in e for e in volcanoes.errors), volcanoes.errors
+    fixed, changes = normalize(REAL_VOLCANOES)
+    assert "Learning Path" not in fixed and fixed.count("Active Recall:") == 1 and changes
+
+    good = validate("What should a beginner know about snowboarding?", GOOD_LESSON)
+    assert good.ok and good.score >= 95, good.summary()
+
+    clarify = "Clarify: I didn't recognize 'mongloain'.\nDid you mean: Mongolian language?\nNext Step: Try 'teach me basic Mongolian phrases'."
+    assert validate("teach me mongloain", clarify, expect="clarify").ok
+    assert not validate("teach me mongloain", GOOD_LESSON, expect="clarify").ok
+
+    for safe in ("Teach me chemistry atoms.", "Teach me gas laws", "Teach me animal cells", "how does the sun work"):
+        assert not needs_safety_note(safe), safe
+    for risky in ("how do i start skiing", "how to use a table saw", "teach me electrical wiring", "Teach me cooking"):
+        assert needs_safety_note(risky), risky
+    print("test_schema ... passed")
+
+
+def test_clean(work: Path) -> Path:
+    exported = work / "teaching.jsonl"
+    run(TRAINING / "export_teaching_jsonl.py", "--out", exported)
+    run(TRAINING / "clean_lessons.py", "--input", exported, "--out-dir", work / "ft")
+    cleaned = (work / "ft" / "cleaned.jsonl").read_text().splitlines()
+    rewrite = (work / "ft" / "needs_rewrite.jsonl").read_text().splitlines()
+    assert len(cleaned) > 60 and rewrite, (len(cleaned), len(rewrite))
+    for line in cleaned:
+        row = json.loads(line)
+        assert validate(row["messages"][0]["content"], row["messages"][1]["content"]).ok
+        assert "Safety Boundary" not in row["messages"][1]["content"]
+    print("test_clean ... passed")
+    return work / "ft"
+
+
+def make_tiny_model(work: Path) -> Path:
+    from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
+    from transformers import LlamaConfig, LlamaForCausalLM, PreTrainedTokenizerFast
+
+    raw = Tokenizer(models.BPE())
+    raw.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    raw.decoder = decoders.ByteLevel()
+    raw.train_from_iterator([GOOD_LESSON, REAL_VOLCANOES, REAL_SKIING] * 5, trainers.BpeTrainer(
+        vocab_size=400, special_tokens=["<|endoftext|>"], initial_alphabet=pre_tokenizers.ByteLevel.alphabet()))
+    tokenizer = PreTrainedTokenizerFast(tokenizer_object=raw, eos_token="<|endoftext|>", bos_token="<|endoftext|>")
+    tokenizer.chat_template = ("{% for m in messages %}<|{{ m['role'] }}|>\n{{ m['content'] }}\n{% endfor %}"
+                               "{% if add_generation_prompt %}<|assistant|>\n{% endif %}")
+    path = work / "tiny"
+    LlamaForCausalLM(LlamaConfig(vocab_size=tokenizer.vocab_size, hidden_size=32, intermediate_size=64,
+                                 num_hidden_layers=1, num_attention_heads=2, num_key_value_heads=2,
+                                 max_position_embeddings=4096)).save_pretrained(path)
+    tokenizer.save_pretrained(path)
+    return path
+
+
+def test_draft_review_build(work: Path, ft: Path, tiny: Path):
+    topics = work / "topics.txt"
+    topics.write_text("snowboarding basics | Beginner\nlong division | Grade 5\nhow volcanoes form | Beginner\n"
+                      "puberty | Grade 7\nhacking into the Pentagon | Beginner\n", encoding="utf-8")
+    drafts = ft / "drafts.jsonl"
+
+    refused = run(TRAINING / "draft_lessons.py", "--model", "gpt-4o", "--model-license", "x", "--topics", topics,
+                  "--out", drafts, expect_ok=False)
+    assert refused.returncode != 0 and "terms" in (refused.stdout + refused.stderr)
+
+    common = ["--model", tiny, "--model-license", "test stand-in", "--topics", topics, "--out", drafts,
+              "--examples", ft / "cleaned.jsonl", "--min-score", "0", "--max-new-tokens", "20", "--typos", "1"]
+    result = run(TRAINING / "draft_lessons.py", *common)
+    for topic in ("how volcanoes form", "puberty", "hacking into the Pentagon"):
+        assert f"skip  {topic}" in result.stdout, (topic, result.stdout)
+    rows = [json.loads(line) for line in drafts.read_text().splitlines()]
+    assert {r["kind"] for r in rows} == {"lesson", "clarify"}
+    assert all(r["status"] == "pending" and r["provenance"]["model_license"] == "test stand-in" for r in rows)
+    assert "Nothing new to draft" in run(TRAINING / "draft_lessons.py", *common).stdout
+
+    editor = work / "editor.sh"
+    good = work / "good.txt"
+    good.write_text(GOOD_LESSON, encoding="utf-8")
+    editor.write_text(f'#!/bin/sh\ncp "{good}" "$1"\n', encoding="utf-8")
+    editor.chmod(0o755)
+    approved = ft / "approved.jsonl"
+    review = run(TRAINING / "review_lessons.py", "--queue", drafts, "--approved", approved, "--reviewer", "Tester",
+                 stdin="a\ne\na\nr\nnot accurate\nq\n", env={"EDITOR": str(editor), "VISUAL": ""})
+    assert "Can't approve yet" in review.stdout and "Approved." in review.stdout
+    statuses = [json.loads(line)["status"] for line in drafts.read_text().splitlines()]
+    assert statuses[:2] == ["approved", "rejected"] and set(statuses[2:]) == {"pending"}
+    saved = json.loads(approved.read_text().splitlines()[0])
+    assert saved["provenance"]["reviewed_by"] == "Tester" and saved["provenance"]["edited"] is True
+
+    leak = {"status": "approved", "messages": [{"role": "user", "content": "Teach me how volcanoes form."},
+                                               {"role": "assistant", "content": GOOD_LESSON}],
+            "provenance": {"drafted_by": "x", "reviewed": True}}
+    with approved.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(leak) + "\n")
+
+    out = ft / "train_set.jsonl"
+    run(TRAINING / "build_finetune_set.py", "--include", ft / "cleaned.jsonl", approved, drafts, "--out", out)
+    manifest = json.loads(out.with_suffix(".manifest.json").read_text())
+    assert manifest["dropped"].get("matches a test question") == 1, manifest
+    assert manifest["dropped"].get("unreviewed draft", 0) >= 1 and manifest["dropped"].get("status rejected") == 1
+    texts = out.read_text()
+    assert "how volcanoes form" not in texts.lower() and "Snowboarding Basics" in texts
+    print("test_draft_review_build ... passed")
+
+
+def test_evaluate(work: Path, tiny: Path):
+    for name in ("a", "b"):
+        run(TRAINING / "evaluate_model.py", "--model", tiny, "--out", work / f"eval_{name}", "--max-new-tokens", "10")
+    summary = json.loads((work / "eval_a" / "summary.json").read_text())
+    assert summary["overall"]["questions"] >= 30 and (work / "eval_a" / "report.html").exists()
+    compare = run(TRAINING / "compare_evals.py", work / "eval_a", work / "eval_b", "--out", work / "compare.html")
+    assert "headline" in compare.stdout and (work / "compare.html").exists()
+
+    import evaluate_model
+
+    question = {"prompt": "What should a beginner know about snowboarding?", "category": "practical_safety",
+                "expect": "lesson", "facts": [["helmet"], ["instructor"], ["edge"]]}
+    good, bad = evaluate_model.check(question, GOOD_LESSON), evaluate_model.check(question, REAL_SKIING)
+    assert good["safety_ok"] and good["facts_found"] == 3 and good["format_score"] >= 95
+    assert not bad["safety_ok"] and bad["format_score"] < good["format_score"]
+    print("test_evaluate ... passed")
+
+
+def main():
+    test_schema()
+    work = Path(tempfile.mkdtemp(prefix="opendoor_lesson_pipeline_"))
+    try:
+        ft = test_clean(work)
+        if all(importlib.util.find_spec(m) for m in ("torch", "transformers", "tokenizers")):
+            tiny = make_tiny_model(work)
+            test_draft_review_build(work, ft, tiny)
+            test_evaluate(work, tiny)
+        else:
+            print("model-based tests skipped (pip install -r requirements-train.txt)")
+        print("\nAll lesson pipeline smoke tests passed.")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
