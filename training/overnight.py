@@ -8,15 +8,20 @@ or Ctrl+C loses at most the step in progress (rerun the same command to
 continue):
 
   1. baseline   Score the untuned base model (once).
-  2. sweep      Fine-tune on the current training set with every combination
-                of --epochs, --lrs and --ranks, and score each. Only the
-                small adapters are saved, not full models.
-  3. drafts     Draft lessons for every topic in --topics (several phrasings,
+  2. drafts     Draft lessons for every topic in --topics (several phrasings,
                 several candidates each, plus clarification examples).
-  4. critique   Have the model fact-check every pending draft, so review
+  3. critique   Have the model fact-check every pending draft, so review
                 starts with the drafts most likely to be wrong.
+  4. sweep      Fine-tune on the current training set with every combination
+                of --epochs, --lrs and --ranks, and score each. Only the
+                small adapters are saved, not full models. Runs last because
+                it's the part that can stretch to fill the time.
   5. report     Write MORNING.md: the best settings, how many drafts wait for
                 review, and the exact commands for the next step.
+
+--until 12:00 sets a stop time: no step starts if it can't finish by then
+(each sweep run is timed, and the next one is skipped if it wouldn't fit).
+The report is always written at the end.
 
 Nothing here trains on unreviewed drafts. Drafts wait for a person in
 review_lessons.py; that's the step after this run.
@@ -32,12 +37,12 @@ import json
 import subprocess
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 TRAINING = Path(__file__).resolve().parent
 PY = sys.executable
-STEPS = ("baseline", "sweep", "drafts", "critique", "report")
+STEPS = ("baseline", "drafts", "critique", "sweep", "report")
 
 
 class Run:
@@ -113,8 +118,12 @@ def write_morning(run: Run, args) -> None:
     flagged = sum(1 for d in pending if d.get("critique", {}).get("flagged"))
     clarify = sum(1 for d in pending if d.get("kind") == "clarify")
 
+    planned = len(list(sweep_configs(args)))
     lines = [f"# OpenDoor overnight run: {run.work.name}", ""]
     lines.append("## Settings sweep")
+    lines.append("")
+    lines.append(f"{len(rows)} of {planned} settings finished." + (
+        " The rest didn't fit before the stop time; rerun to continue." if len(rows) < planned else ""))
     lines.append("")
     lines.append("| Settings | Headline | Format | Right kind % | Key facts % | Safety notes % |")
     lines.append("|---|---|---|---|---|---|")
@@ -145,6 +154,17 @@ def write_morning(run: Run, args) -> None:
     run.log(f"Wrote {run.work / 'MORNING.md'}")
 
 
+def parse_until(text: str, now: datetime | None = None) -> datetime:
+    """'12:00' -> the next 12:00 (today, or tomorrow if it has already passed)."""
+    now = now or datetime.now()
+    try:
+        hour, minute = (int(part) for part in text.strip().split(":"))
+        deadline = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    except ValueError:
+        raise SystemExit(f"--until needs a 24-hour time like 12:00, not {text!r}.")
+    return deadline if deadline > now else deadline + timedelta(days=1)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base-model", required=True)
@@ -164,12 +184,21 @@ def main() -> int:
     parser.add_argument("--limit", type=int, help="Only draft the first N topics.")
     parser.add_argument("--eval-max-new-tokens", type=int, default=400)
     parser.add_argument("--skip", nargs="*", default=[], choices=STEPS)
+    parser.add_argument("--until", help="Stop time, HH:MM in 24-hour local time (e.g. 12:00). "
+                                        "If that time has passed today, it means tomorrow.")
     args = parser.parse_args()
 
+    deadline = parse_until(args.until) if args.until else None
+
+    def time_left(needed_seconds: float = 0) -> bool:
+        return deadline is None or datetime.now() + timedelta(seconds=needed_seconds) < deadline
+
     run = Run(args.work)
-    run.log(f"Overnight run in {run.work} (already done: {', '.join(run.state['done']) or 'nothing'})")
+    run.log(f"Overnight run in {run.work} (already done: {', '.join(run.state['done']) or 'nothing'})"
+            + (f"; stopping by {deadline:%a %H:%M}" if deadline else ""))
     evals = run.work / "evals"
     failures = 0
+    stopped_for_time = False
 
     if not args.train_set.exists() and "sweep" not in args.skip:
         raise SystemExit(f"No training set at {args.train_set}. Build it first with build_finetune_set.py.")
@@ -181,29 +210,10 @@ def main() -> int:
         else:
             failures += 1
 
-    if "sweep" not in args.skip:
-        for name, epochs, lr, rank in sweep_configs(args):
-            key = f"sweep:{name}"
-            if run.done(key):
-                continue
-            run.log(f"Sweep {name}")
-            out = run.work / "sweep" / name
-            ok = run.call(TRAINING / "finetune_open_model.py", "--base-model", args.base_model, "--data", args.train_set,
-                          "--out", out, "--epochs", epochs, "--lr", lr, "--lora-r", rank,
-                          "--batch-size", args.batch_size, "--grad-accum", args.grad_accum, "--gradient-checkpointing")
-            ok = ok and run.call(TRAINING / "evaluate_model.py", "--model", args.base_model, "--adapter", out / "adapter",
-                                 "--out", evals / name, "--label", name, "--max-new-tokens", args.eval_max_new_tokens)
-            if ok:
-                run.mark(key)
-            else:
-                failures += 1
-        finished = [evals / n for n, *_ in sweep_configs(args) if headline(evals / n)]
-        if headline(evals / "base"):
-            finished.insert(0, evals / "base")
-        if len(finished) >= 2:
-            run.call(TRAINING / "compare_evals.py", *finished, "--out", evals / "compare.html")
-
-    if "drafts" not in args.skip and not run.done("drafts"):
+    if "drafts" not in args.skip and not run.done("drafts") and not time_left():
+        run.log("Stop time reached: not starting drafts.")
+        stopped_for_time = True
+    elif "drafts" not in args.skip and not run.done("drafts"):
         draft_args = ["--model", args.base_model, "--model-license", args.model_license, "--topics", args.topics,
                       "--out", args.drafts_file, "--prompts-per-topic", args.prompts_per_topic,
                       "--candidates", args.candidates, "--typos", args.typos]
@@ -214,16 +224,50 @@ def main() -> int:
         else:
             failures += 1
 
-    if "critique" not in args.skip and not run.done("critique"):
+    if "critique" not in args.skip and not run.done("critique") and not time_left():
+        run.log("Stop time reached: not starting the fact-check.")
+        stopped_for_time = True
+    elif "critique" not in args.skip and not run.done("critique"):
         if args.drafts_file.exists() and run.call(TRAINING / "critique_drafts.py", "--model", args.base_model,
                                                   "--drafts", args.drafts_file):
             run.mark("critique")
         else:
             failures += 1
 
+    if "sweep" not in args.skip:
+        last_duration = 0.0
+        for name, epochs, lr, rank in sweep_configs(args):
+            key = f"sweep:{name}"
+            if run.done(key):
+                continue
+            if not time_left(last_duration):
+                run.log(f"Stop time reached: not starting sweep {name} (the last one took {last_duration / 60:.0f} min).")
+                stopped_for_time = True
+                break
+            run.log(f"Sweep {name}")
+            started = time.time()
+            out = run.work / "sweep" / name
+            ok = run.call(TRAINING / "finetune_open_model.py", "--base-model", args.base_model, "--data", args.train_set,
+                          "--out", out, "--epochs", epochs, "--lr", lr, "--lora-r", rank,
+                          "--batch-size", args.batch_size, "--grad-accum", args.grad_accum, "--gradient-checkpointing")
+            ok = ok and run.call(TRAINING / "evaluate_model.py", "--model", args.base_model, "--adapter", out / "adapter",
+                                 "--out", evals / name, "--label", name, "--max-new-tokens", args.eval_max_new_tokens)
+            last_duration = time.time() - started
+            if ok:
+                run.mark(key)
+            else:
+                failures += 1
+        finished = [evals / n for n, *_ in sweep_configs(args) if headline(evals / n)]
+        if headline(evals / "base"):
+            finished.insert(0, evals / "base")
+        if len(finished) >= 2:
+            run.call(TRAINING / "compare_evals.py", *finished, "--out", evals / "compare.html")
+
     if "report" not in args.skip:
         write_morning(run, args)
 
+    if stopped_for_time:
+        run.log("Stopped at the stop time. Rerun the same command (with a later --until) to continue.")
     run.log("All done." if not failures else f"Finished with {failures} failed step(s); rerun to retry them.")
     return 0 if not failures else 1
 

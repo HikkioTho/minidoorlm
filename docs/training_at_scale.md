@@ -156,6 +156,11 @@ python training/compare_evals.py evals/v1 evals/v2 --out evals/compare.html
 
 ## Overnight runs
 
+Add `--until 12:00` to stop by noon. The order is baseline, drafts, fact-check, then the settings
+sweep, so the drafts are always ready and the sweep fills whatever time is left. Each sweep run is
+timed, and the next one isn't started if it wouldn't finish before the stop time. MORNING.md is
+always written and says how many settings finished. Rerun the same command later to do the rest.
+
 When the computer can work for hours unattended, one command does every step that doesn't need a person:
 
 ```bash

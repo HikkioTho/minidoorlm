@@ -233,6 +233,17 @@ def test_overnight(work: Path, ft: Path, tiny: Path):
     shown = run(TRAINING / "review_lessons.py", "--queue", drafts, "--approved", work / "a.jsonl", "--reviewer", "T",
                 stdin="q\n")
     assert "Fact-check" in shown.stdout
+
+    from overnight import parse_until
+    from datetime import datetime
+    night = datetime(2026, 12, 12, 2, 35)
+    assert parse_until("12:00", night) == datetime(2026, 12, 12, 12, 0), "Later today."
+    assert parse_until("01:00", night) == datetime(2026, 12, 13, 1, 0), "Already passed means tomorrow."
+    try:
+        parse_until("noon", night)
+        raise AssertionError("A bad time should be refused.")
+    except SystemExit as error:
+        assert "12:00" in str(error)
     print("test_overnight ... passed")
 
 
