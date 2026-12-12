@@ -158,6 +158,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             return torch.autocast(device_type="cuda", dtype=torch.bfloat16)
         return torch.autocast(device_type="cpu", enabled=False)
 
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from model_io import check_model_location
+
+    check_model_location(args.base_model, "base model")
+    if args.resume_adapter:
+        check_model_location(str(args.resume_adapter), "adapter")
     tokenizer = AutoTokenizer.from_pretrained(args.base_model)
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token or tokenizer.unk_token

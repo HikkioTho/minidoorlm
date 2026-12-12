@@ -184,6 +184,9 @@ def test_draft_review_build(work: Path, ft: Path, tiny: Path):
 
 
 def test_evaluate(work: Path, tiny: Path):
+    missing = run(TRAINING / "evaluate_model.py", "--model", "runs/not-here/merged", "--out", work / "x", expect_ok=False)
+    assert missing.returncode != 0 and "Can't find the model folder" in (missing.stdout + missing.stderr)
+
     for name in ("a", "b"):
         run(TRAINING / "evaluate_model.py", "--model", tiny, "--out", work / f"eval_{name}", "--max-new-tokens", "10")
     summary = json.loads((work / "eval_a" / "summary.json").read_text())

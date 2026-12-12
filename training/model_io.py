@@ -10,8 +10,30 @@ from typing import Dict, List, Optional, Sequence
 import torch
 
 
+def check_model_location(name: str, what: str = "model") -> None:
+    """Fail with a plain message when a local folder is missing, instead of
+    the library's confusing "Repo id must be in the form..." error.
+    Hugging Face ids look like 'org/name' (one slash); anything else that
+    isn't an existing folder must be a mistyped or moved local path."""
+
+    path = Path(name).expanduser()
+    if path.exists():
+        return
+    looks_local = name.startswith((".", "/", "~")) or name.count("/") != 1 or "\\" in name
+    if looks_local:
+        raise SystemExit(
+            f"Can't find the {what} folder '{name}' (looked in {Path.cwd()}).\n"
+            "Check the path, or run the command from the folder that contains it.\n"
+            "To find it:  find ~ -maxdepth 6 -type d -name merged 2>/dev/null"
+        )
+
+
 def load(model_path: str, adapter: Optional[str] = None, load_in_4bit: bool = False):
     from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    check_model_location(model_path)
+    if adapter:
+        check_model_location(adapter, "adapter")
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if device == "cuda" and torch.cuda.is_bf16_supported() else torch.float32
