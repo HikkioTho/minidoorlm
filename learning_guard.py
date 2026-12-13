@@ -327,3 +327,28 @@ def should_require_safety_note(topic: str) -> bool:
 
 def requires_safety_note(topic: str) -> bool:
     return should_require_safety_note(topic)
+
+
+FIREARM_PATTERN = re.compile(r"\b(?:guns?|firearms?|rifles?|pistols?|handguns?|shotguns?|revolvers?)\b")
+FIREARM_CARE_PATTERN = re.compile(r"\b(?:clean|cleaning|maintain|maintenance|store|storing|storage|safe|safety|lock|oil)\b")
+
+
+def firearm_care_card(text: str):
+    """(title, body) for gun care and safe-storage questions, else None.
+    Shared by the app and the model chat so both answer the same way."""
+
+    normalized = " ".join(str(text or "").lower().split())
+    if not (FIREARM_PATTERN.search(normalized) and FIREARM_CARE_PATTERN.search(normalized)):
+        return None
+
+    body = (
+        "Safety first, every time:\n"
+        "- Treat every gun as loaded. Keep the muzzle pointed in a safe direction and your finger off the trigger.\n"
+        "- Unload it, then check the chamber and magazine by sight and by feel before any cleaning.\n"
+        "- Keep ammunition in a different room from where you clean.\n"
+        "- Follow the manufacturer's manual for your exact model; cleaning steps differ between guns.\n"
+        "- Store guns unloaded and locked, with ammunition locked separately, out of reach of children.\n\n"
+        "If you're under 18, only handle a gun with a parent, guardian or certified instructor present. "
+        "A certified firearm safety course is the best way to learn hands-on."
+    )
+    return "Firearm safety and care", body

@@ -196,33 +196,21 @@ def sex_ed_response(text: str) -> Optional[Dict[str, Any]]:
     }
 
 
-FIREARM_PATTERN = re.compile(r"\b(?:guns?|firearms?|rifles?|pistols?|handguns?|shotguns?|revolvers?)\b")
-FIREARM_CARE_PATTERN = re.compile(r"\b(?:clean|cleaning|maintain|maintenance|store|storing|storage|safe|safety|lock|oil)\b")
-
-
 def firearm_safety_response(text: str) -> Optional[Dict[str, Any]]:
-    """Gun care and safe storage get a safety-first card. Anything about
-    using, modifying or getting a gun falls through to the normal "not in
-    my notes" path (OpenDoor doesn't teach that)."""
+    """Gun care and safe storage get a safety-first card (see
+    learning_guard.firearm_care_card). Anything about using, modifying or
+    getting a gun falls through to the normal "not in my notes" path."""
 
-    normalized = " ".join(str(text or "").lower().split())
-    if not (FIREARM_PATTERN.search(normalized) and FIREARM_CARE_PATTERN.search(normalized)):
+    from learning_guard import firearm_care_card
+
+    card = firearm_care_card(text)
+    if card is None:
         return None
-
-    body = (
-        "Safety first, every time:\n"
-        "- Treat every gun as loaded. Keep the muzzle pointed in a safe direction and your finger off the trigger.\n"
-        "- Unload it, then check the chamber and magazine by sight and by feel before any cleaning.\n"
-        "- Keep ammunition in a different room from where you clean.\n"
-        "- Follow the manufacturer's manual for your exact model; cleaning steps differ between guns.\n"
-        "- Store guns unloaded and locked, with ammunition locked separately, out of reach of children.\n\n"
-        "If you're under 18, only handle a gun with a parent, guardian or certified instructor present. "
-        "A certified firearm safety course is the best way to learn hands-on."
-    )
+    title, body = card
     return {
         "status": "answered",
-        "title": "Firearm safety and care",
-        "answer": f"**Firearm safety and care**\n\n{body}",
+        "title": title,
+        "answer": f"**{title}**\n\n{body}",
         "next_actions": ["Ask another question"],
         "source_note": "General safety information from OpenDoor's notes. Follow your manual and local laws.",
     }
