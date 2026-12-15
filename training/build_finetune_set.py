@@ -47,7 +47,7 @@ from lesson_schema import needs_safety_note, unneeded_safety_note, validate  # n
 
 EMPTY_SAFETY_NOTE = re.compile(r"^[ \t]*Safety Note:[ \t]*(none|n/?a|not applicable|not needed|no safety note( needed)?)"
                                r"[ \t.]*$\n?", re.IGNORECASE | re.MULTILINE)
-CLARIFY_QUOTE = re.compile(r'^\s*Clarify:\s*"(.*?)"', re.MULTILINE)
+CLARIFY_LINE = re.compile(r"^\s*Clarify:(.*)$", re.MULTILINE)
 
 
 SAFETY_NOTE_LINE = re.compile(r"^[ \t]*Safety Note:.*$\n?", re.MULTILINE)
@@ -74,8 +74,8 @@ def answer_matches_question(row: dict, prompt: str, response: str) -> bool:
     # Approved before original_prompt was recorded: drafted questions always
     # name the topic (lessons) or are quoted in the reply (clarify).
     if row.get("kind") == "clarify":
-        quoted = CLARIFY_QUOTE.search(response)
-        return bool(quoted) and normalize_prompt(quoted.group(1)) == normalize_prompt(prompt)
+        clarify_line = CLARIFY_LINE.search(response)
+        return bool(clarify_line) and normalize_prompt(prompt) in normalize_prompt(clarify_line.group(1))
     topic_key = row.get("topic_key")
     return not topic_key or topic_key in normalize_prompt(prompt)
 

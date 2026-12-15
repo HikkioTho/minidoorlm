@@ -156,6 +156,11 @@ python training/compare_evals.py evals/v1 evals/v2 --out evals/compare.html
 
 ## Overnight runs
 
+Topic files can also hold exact unclear questions: a line starting with `?`
+(for example `? help me with stuff`) drafts a Clarify reply to that exact
+question. `training/topics_v3.txt` targets v2's weak spots: practical how-tos
+and vague or gibberish questions. Use it with `--prompts-per-topic 1`.
+
 Add `--until 12:00` to stop by noon. The order is baseline, drafts, fact-check, then the settings
 sweep, so the drafts are always ready and the sweep fills whatever time is left. Each sweep run is
 timed, and the next one isn't started if it wouldn't finish before the stop time. MORNING.md is

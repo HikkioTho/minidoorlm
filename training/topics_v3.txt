@@ -1,0 +1,97 @@
+# v3 topics for draft_lessons.py, aimed at v2's two weak spots.
+# "topic | level" lines draft one lesson each (use --prompts-per-topic 1).
+# "? question" lines are exact unclear questions that should get a Clarify
+# reply. Topics that overlap the starter list or a test question are skipped.
+#
+# When reviewing, add the concrete steps and numbers the draft leaves out.
+# Check how-to steps against a manual or another trusted source.
+
+# --- Practical how-tos (v2 key facts: 53%) ---
+checking tire pressure | Beginner
+fixing a running toilet | Beginner
+patching a small hole in drywall | Beginner
+hanging a picture on a wall | Beginner
+assembling flat-pack furniture | Beginner
+sewing on a button | Beginner
+removing a stain from clothes | Beginner
+folding a fitted sheet | Beginner
+packing a suitcase | Beginner
+meal planning for a week | Beginner
+cooking rice on the stove | Beginner
+boiling an egg | Beginner
+brewing coffee with a French press | Beginner
+caring for houseplants | Beginner
+growing herbs indoors | Beginner
+starting a compost bin | Beginner
+fixing a flat bike tire | Beginner
+adjusting a bike seat | Beginner
+using public transit for the first time | Beginner
+setting up home Wi-Fi | Beginner
+spotting a phishing email | Beginner
+making a spreadsheet formula | Beginner
+making a slide presentation | Beginner
+learning to touch type | Beginner
+writing a thank-you note | Beginner
+writing a resignation letter | Beginner
+asking for a raise | Beginner
+reading an apartment lease | Beginner
+filing taxes for the first time | Beginner
+making a doctor's appointment | Beginner
+memorizing vocabulary in a new language | Beginner
+practicing piano scales | Beginner
+drawing a face | Beginner
+taking better photos with a phone | Beginner
+editing a short video | Beginner
+running a meeting | Beginner
+giving useful feedback | Beginner
+making small talk | Beginner
+saying no politely | Beginner
+building a morning routine | Beginner
+breaking a bad habit | Beginner
+learning to juggle | Beginner
+solving a Rubik's cube | Beginner
+learning to play chess | Beginner
+knitting a scarf | Beginner
+setting up a printer | Beginner
+cleaning a laptop keyboard | Beginner
+planting a vegetable garden | Beginner
+putting together a first aid kit | Beginner
+shoveling snow safely | Beginner
+painting a room | Beginner
+
+# --- Unclear questions (v2 right kind on unclear input: 50%) ---
+# Vague: no subject, or "it"/"that" with nothing to point to.
+? help me with stuff
+? can you teach me something
+? explain it
+? what about the other one
+? i need help
+? tell me more
+? how does it work
+? what is that
+? teach me
+? idk
+? explain the stuff from class
+? can you help me with my homework
+? what does it mean
+? how do you do it
+? i dont get it
+? show me how
+? teach me the stuff
+? whats the answer
+? can you explain this
+? how do i do that
+# Gibberish or keysmash.
+? lkjhg poiuy
+? qwpoeiru mnbv
+? aaaaaaa
+? zxcvbnm asdf
+? jfkdls jfkdls
+? hhhhh ok
+? 123abc xyz
+? ;lkj ;lkj
+# Words that aren't real topics (should ask, not guess wildly).
+? teach me flurbonics
+? explain quantovision
+? how does a gribblewick work
+? teach me plonkography

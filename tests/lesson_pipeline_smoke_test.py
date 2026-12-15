@@ -136,7 +136,8 @@ def make_tiny_model(work: Path) -> Path:
 def test_draft_review_build(work: Path, ft: Path, tiny: Path):
     topics = work / "topics.txt"
     topics.write_text("snowboarding basics | Beginner\nlong division | Grade 5\nhow volcanoes form | Beginner\n"
-                      "puberty | Grade 7\nhacking into the Pentagon | Beginner\n", encoding="utf-8")
+                      "puberty | Grade 7\nhacking into the Pentagon | Beginner\n? help me with stuff\n? teach me the thing\n",
+                      encoding="utf-8")
     drafts = ft / "drafts.jsonl"
 
     refused = run(TRAINING / "draft_lessons.py", "--model", "gpt-4o", "--model-license", "x", "--topics", topics,
@@ -150,6 +151,9 @@ def test_draft_review_build(work: Path, ft: Path, tiny: Path):
         assert f"skip  {topic}" in result.stdout, (topic, result.stdout)
     rows = [json.loads(line) for line in drafts.read_text().splitlines()]
     assert {r["kind"] for r in rows} == {"lesson", "clarify"}
+    vague = [r for r in rows if r["messages"][0]["content"] == "help me with stuff"]
+    assert len(vague) == 1 and vague[0]["kind"] == "clarify", "Exact unclear questions become clarify drafts."
+    assert "skip  teach me the thing: matches a test question" in result.stdout, result.stdout
     assert all(r["status"] == "pending" and r["provenance"]["model_license"] == "test stand-in" for r in rows)
     assert "Nothing new to draft" in run(TRAINING / "draft_lessons.py", *common).stdout
 

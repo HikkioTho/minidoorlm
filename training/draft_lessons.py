@@ -89,6 +89,13 @@ def parse_topics(path: Path) -> List[Dict]:
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
+        if line.startswith("?"):
+            # "? teach me stuff" = an exact unclear question that should get
+            # a Clarify reply (vague, gibberish, or missing its subject).
+            question = line[1:].strip()
+            if question:
+                topics.append({"topic": question, "level": "Beginner", "style": "", "vague": True})
+            continue
         parts = [p.strip() for p in line.split("|")]
         topics.append({"topic": parts[0], "level": parts[1] if len(parts) > 1 and parts[1] else "Beginner",
                        "style": parts[2] if len(parts) > 2 else ""})
@@ -211,6 +218,11 @@ def main() -> int:
             reason = "matches a test question"
         if reason:
             skipped.append((item["topic"], reason))
+            continue
+
+        if item.get("vague"):
+            jobs.append({"topic": item["topic"], "topic_key": key, "level": item["level"], "kind": "clarify",
+                         "prompt": item["topic"]})
             continue
 
         styles = rng.sample(PROMPT_STYLES, min(args.prompts_per_topic, len(PROMPT_STYLES)))
