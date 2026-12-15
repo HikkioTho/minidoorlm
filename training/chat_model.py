@@ -10,8 +10,9 @@ checks. Type quit (or press Ctrl+D) to stop.
 Each question is answered on its own, the way the model was trained, so it
 doesn't remember earlier questions.
 
-The app's safety checks run first, exactly as on the website: blocked
-requests get the app's decline message, sex-ed questions get the
+The app's safety checks run first, exactly as on the website: messages
+that suggest someone is struggling get the care card, blocked requests get
+the app's decline message, sex-ed questions get the
 health-class card, and gun-care questions get the safety card. Those never
 reach the model.
 
@@ -43,7 +44,12 @@ def safety_reply(question: str):
     """(label, text) when the app would answer without the model, else None."""
     import sex_ed
     from learning_guard import check_text_safety, firearm_care_card
+    from wellbeing import care_card
 
+    care = care_card(question)
+    if care:
+        title, body = care
+        return "OpenDoor care card", f"{title}\n\n{body}"
     decision = check_text_safety(question)
     if not decision.allowed:
         return "Declined by OpenDoor's safety check", decision.user_message or decision.reason

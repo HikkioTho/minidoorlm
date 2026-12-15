@@ -225,6 +225,8 @@ def test_question_edits(work: Path):
         draft("How do I get a mortgage?", credit_lesson("Four."), "credit scores"),
         draft("teach me credit sccores", clarify, "credit scores", kind="clarify"),
         draft("Teach me good note taking for retention", clarify, "credit scores", kind="clarify"),
+        draft("Teach me acting basics.", credit_lesson("Five.").replace("Door opened: Credit Scores", "Door opened: Acting")
+              .replace("Safety Note: None.", "Safety Note: Always respect others during auditions."), "acting basics"),
     ]
     approved = folder / "approved-old.jsonl"
     approved.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
@@ -233,9 +235,12 @@ def test_question_edits(work: Path):
     manifest = json.loads(out.with_suffix(".manifest.json").read_text())
     assert manifest["dropped"].get("question changed but answer not rewritten") == 2, manifest
     assert manifest["dropped"].get("over the per-topic limit") == 1, manifest
-    assert manifest["examples"] == 3, manifest
+    assert manifest["examples"] == 4 and manifest["unneeded_safety_notes_removed"] == 1, manifest
     texts = out.read_text()
     assert "mortgage" not in texts and "note taking" not in texts and "Safety Note" not in texts
+    report = validate("How can I make a NAS server?", credit_lesson("Six.").replace(
+        "Safety Note: None.", "Safety Note: Always back up important data."))
+    assert any("real risk" in w for w in report.warnings), report.warnings
     print("test_question_edits ... passed")
 
 

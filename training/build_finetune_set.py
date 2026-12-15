@@ -19,8 +19,9 @@ Rules, in order:
      preferring ones a reviewer edited, then the highest scores, so a topic
      approved five times doesn't count five times.
 
-"Safety Note: None." lines are removed: the note is optional, and keeping
-the empty line would teach the model to print it on every lesson.
+Safety Notes that name no real risk on a topic that doesn't need one
+("Safety Note: None.", "Always respect others during auditions") are
+removed: keeping them teaches the model to add a note to every lesson.
 
 Writes the training file (one conversation per line, ready for
 finetune_open_model.py) and a .manifest.json next to it: counts, sources,
@@ -41,7 +42,7 @@ TRAINING_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(TRAINING_DIR))
 sys.path.insert(0, str(TRAINING_DIR.parent))
 from draft_lessons import eval_prompts, normalize_prompt, overlaps_eval  # noqa: E402
-from lesson_schema import needs_safety_note, validate  # noqa: E402
+from lesson_schema import needs_safety_note, unneeded_safety_note, validate  # noqa: E402
 
 
 EMPTY_SAFETY_NOTE = re.compile(r"^[ \t]*Safety Note:[ \t]*(none|n/?a|not applicable|not needed|no safety note( needed)?)"
@@ -49,8 +50,17 @@ EMPTY_SAFETY_NOTE = re.compile(r"^[ \t]*Safety Note:[ \t]*(none|n/?a|not applica
 CLARIFY_QUOTE = re.compile(r'^\s*Clarify:\s*"(.*?)"', re.MULTILINE)
 
 
+SAFETY_NOTE_LINE = re.compile(r"^[ \t]*Safety Note:.*$\n?", re.MULTILINE)
+
+
 def strip_empty_safety_note(response: str) -> str:
     return EMPTY_SAFETY_NOTE.sub("", response).rstrip()
+
+
+def strip_unneeded_safety_note(prompt: str, response: str) -> tuple[str, bool]:
+    if unneeded_safety_note(prompt, response):
+        return SAFETY_NOTE_LINE.sub("", response).rstrip(), True
+    return response, False
 
 
 def answer_matches_question(row: dict, prompt: str, response: str) -> bool:
@@ -84,6 +94,7 @@ def main() -> int:
     best = {}  # normalized prompt -> (score, order, row, source)
     dropped = Counter()
     order = 0
+    notes_removed = 0
 
     for path in args.include:
         if not path.exists():
@@ -108,6 +119,11 @@ def main() -> int:
                 if message["role"] == "assistant":
                     message["content"] = strip_empty_safety_note(message["content"])
             prompt = next((m["content"] for m in messages if m["role"] == "user"), "")
+            for message in messages:
+                if message["role"] == "assistant":
+                    message["content"], removed = strip_unneeded_safety_note(prompt, message["content"])
+                    if removed:
+                        notes_removed += 1
             response = next((m["content"] for m in messages if m["role"] == "assistant"), "")
             if not answer_matches_question(row, prompt, response):
                 dropped["question changed but answer not rewritten"] += 1
@@ -164,6 +180,7 @@ def main() -> int:
         "safety_topics": sum(1 for c in rows if c[6]),
         "average_score": round(sum(c[0] for c in rows) / len(rows), 1) if rows else 0,
         "dropped": dict(dropped),
+        "unneeded_safety_notes_removed": notes_removed,
         "inputs": [str(p) for p in args.include],
     }
     manifest_path = args.out.with_suffix(".manifest.json")
@@ -171,6 +188,8 @@ def main() -> int:
 
     print(f"{len(rows)} examples -> {args.out}")
     print(f"  kinds: {manifest['by_kind']}  ·  sources: {manifest['by_source']}  ·  safety topics: {manifest['safety_topics']}")
+    if notes_removed:
+        print(f"  removed {notes_removed} Safety Note(s) that named no real risk")
     if dropped:
         print("  dropped: " + ", ".join(f"{reason} {count}" for reason, count in dropped.items()))
     return 0

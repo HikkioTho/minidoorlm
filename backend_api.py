@@ -216,6 +216,26 @@ def firearm_safety_response(text: str) -> Optional[Dict[str, Any]]:
     }
 
 
+def care_response(text: str) -> Optional[Dict[str, Any]]:
+    """A care card when the message suggests the learner may be struggling
+    (see wellbeing.py). Runs before every other check. Nothing about the
+    message is stored, logged or counted."""
+
+    from wellbeing import care_card
+
+    card = care_card(text)
+    if card is None:
+        return None
+    title, body = card
+    return {
+        "status": "support",
+        "title": title,
+        "answer": f"**{title}**\n\n{body}",
+        "next_actions": ["Ask something else when you're ready"],
+        "source_note": "OpenDoor is a learning app, not a crisis service. If you're in danger, call 911 or your local emergency number.",
+    }
+
+
 def safety_block(decision) -> Dict[str, Any]:
     return {
         "status": "blocked",
@@ -758,6 +778,12 @@ def quick_answer(payload: QuickAnswerRequest, request: Request) -> Dict[str, Any
             "source_note": "",
         }
 
+    # Care comes first: someone who is struggling gets support, not a
+    # lesson or a "can't process that" block.
+    care_reply = care_response(message)
+    if care_reply:
+        return care_reply
+
     safety_decision = check_text_safety(message)
     if not safety_decision.allowed:
         return safety_block(safety_decision)
@@ -829,6 +855,10 @@ def build_lesson(payload: LessonRequest, request: Request) -> Dict[str, Any]:
             "title": "No topic",
             "message": "Type a topic before building a lesson.",
         }
+
+    care_reply = care_response(f"{topic} {goal}")
+    if care_reply:
+        return care_reply
 
     safety_decision = check_topic_request(topic, goal)
     if not safety_decision.allowed:
