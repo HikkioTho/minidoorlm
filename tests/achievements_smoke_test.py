@@ -47,7 +47,7 @@ client = TestClient(backend_api.app)
 def setup(email, remember):
     key = client.post(
         "/api/learner/claim",
-        json={"user_email": email, "accept_terms_version": learner_privacy.TERMS_VERSION, "remember_progress": remember},
+        json={"user_email": email, "accept_terms_version": learner_privacy.TERMS_VERSION, "age_13_or_older": True, "remember_progress": remember},
     ).json()["learner_key"]
     return {"X-OpenDoor-Learner": email, "X-OpenDoor-Learner-Key": key}
 

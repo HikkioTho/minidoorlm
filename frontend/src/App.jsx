@@ -778,6 +778,12 @@ function ResultPanel({ result }) {
 
       {result.source_note && <p className="source-note">{result.source_note}</p>}
       {result.failed_action && <p className="error-note">What failed: {result.failed_action}</p>}
+      {result.status !== "support" && result.status !== "blocked" && (
+        <p className="source-note ai-note">
+          OpenDoor can make mistakes. Check anything important, especially safety steps, with a trusted source.{" "}
+          <a href={legalUrl("/ai-notice")} target="_blank" rel="noreferrer">More</a>
+        </p>
+      )}
     </section>
   );
 }
@@ -821,27 +827,80 @@ function PreviewModeBadge() {
   );
 }
 
+const AGE_BLOCK_KEY = "opendoor_age_check";
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+  "November", "December"];
+
+function readAgeBlock() {
+  try {
+    return localStorage.getItem(AGE_BLOCK_KEY) === "under13";
+  } catch {
+    return false;
+  }
+}
+
+// Age from birth month and year. Nothing about the date is stored or sent:
+// the server only hears "13 or older".
+function ageFrom(month, year, now = new Date()) {
+  let age = now.getFullYear() - Number(year);
+  if (Number(month) > now.getMonth() + 1) age -= 1;
+  return age;
+}
+
+// Kind stop screen for under-13s. Remembered on this device so going back
+// and choosing another year doesn't get around it.
+function AgeStop() {
+  return (
+    <section className="placeholder-page consent-gate">
+      <span className="tiny-label">Thanks for your interest</span>
+      <h2>OpenDoor isn't available for your age yet</h2>
+      <p>
+        OpenDoor is made for people 13 and older. A parent, guardian or teacher can help you find a learning app made
+        for your age. Nothing you entered here was saved.
+      </p>
+    </section>
+  );
+}
+
 // Shown before first use on this device, and again when the terms change.
 // Nothing about the learner is stored until they accept, and progress
-// saving stays off unless they tick it.
+// saving stays off unless they tick it. New learners are first asked when
+// they were born, without hinting at the age limit.
 function ConsentGate({ userEmail, setUserEmail, onReady, termsChanged }) {
   const [email, setEmail] = useState(userEmail);
   const [agreed, setAgreed] = useState(false);
   const [remember, setRemember] = useState(false);
+  const [birthMonth, setBirthMonth] = useState("");
+  const [birthYear, setBirthYear] = useState("");
+  const [ageBlocked, setAgeBlocked] = useState(readAgeBlock);
   const [status, setStatus] = useState("idle");
   const [message, setMessage] = useState("");
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: 101 }, (_, index) => thisYear - index);
+
+  if (ageBlocked && !termsChanged) return <AgeStop />;
 
   async function start(event) {
     event.preventDefault();
-    setStatus("working");
     setMessage("");
 
+    if (!termsChanged && ageFrom(birthMonth, birthYear) < 13) {
+      try {
+        localStorage.setItem(AGE_BLOCK_KEY, "under13");
+      } catch {
+        // Storage can be unavailable; the stop screen still shows now.
+      }
+      setAgeBlocked(true);
+      return;
+    }
+
+    setStatus("working");
     try {
       if (termsChanged) {
         await acceptNewTerms(email);
       } else {
         const legal = await getLegalVersions();
-        await claimLearner(email, legal.terms_version, remember);
+        await claimLearner(email, legal.terms_version, remember, true);
       }
       setUserEmail(email.trim().toLowerCase());
       onReady();
@@ -859,9 +918,39 @@ function ConsentGate({ userEmail, setUserEmail, onReady, termsChanged }) {
         <li>Only this device can open your learning data. Someone typing your email elsewhere gets nothing.</li>
         <li>Your email isn't stored with your learning data, and notes about your mistakes are encrypted.</li>
         <li>You can download or erase everything from your Profile page, any time.</li>
+        <li>
+          OpenDoor is a learning aid and can be wrong. Check important or safety information with a trusted source (
+          <a href={legalUrl("/ai-notice")} target="_blank" rel="noreferrer">AI notice</a>).
+        </li>
       </ul>
 
       <form onSubmit={start} className="consent-form">
+        {!termsChanged && (
+          <fieldset className="side-section birth-date">
+            <legend className="tiny-label">When were you born?</legend>
+            <div className="birth-date-row">
+              <label>
+                <span className="visually-hidden">Birth month</span>
+                <select className="side-input" required value={birthMonth} onChange={(event) => setBirthMonth(event.target.value)}>
+                  <option value="">Month</option>
+                  {MONTHS.map((name, index) => (
+                    <option key={name} value={index + 1}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span className="visually-hidden">Birth year</span>
+                <select className="side-input" required value={birthYear} onChange={(event) => setBirthYear(event.target.value)}>
+                  <option value="">Year</option>
+                  {years.map((year) => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </fieldset>
+        )}
+
         {!termsChanged && (
           <label className="side-section">
             <span className="tiny-label">Your email</span>
@@ -880,8 +969,8 @@ function ConsentGate({ userEmail, setUserEmail, onReady, termsChanged }) {
           <span>
             I've read and agree to the{" "}
             <a href={legalUrl("/terms")} target="_blank" rel="noreferrer">Terms of Service</a> and{" "}
-            <a href={legalUrl("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a>. I'm 13 or older, and if
-            I'm under 18 a parent or guardian agrees too.
+            <a href={legalUrl("/privacy")} target="_blank" rel="noreferrer">Privacy Policy</a>. If I'm under 18, a parent
+            or guardian agrees too.
           </span>
         </label>
 

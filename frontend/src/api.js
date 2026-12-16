@@ -196,13 +196,14 @@ export function legalUrl(path) {
   return `${API_BASE}${path}`;
 }
 
-export async function claimLearner(email, termsVersion, rememberProgress) {
+export async function claimLearner(email, termsVersion, rememberProgress, ageThirteenOrOlder) {
   if (MOCK_MODE) return mockDelay({ ok: true, learner_key: "preview" });
 
   const response = await postJson("/api/learner/claim", {
     user_email: normalizeEmail(email),
     accept_terms_version: termsVersion,
     remember_progress: Boolean(rememberProgress),
+    age_13_or_older: Boolean(ageThirteenOrOlder),
   });
   saveLearnerKey(email, response.learner_key);
   return response;

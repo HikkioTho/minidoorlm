@@ -136,7 +136,8 @@ def make_tiny_model(work: Path) -> Path:
 def test_draft_review_build(work: Path, ft: Path, tiny: Path):
     topics = work / "topics.txt"
     topics.write_text("snowboarding basics | Beginner\nlong division | Grade 5\nhow volcanoes form | Beginner\n"
-                      "puberty | Grade 7\nhacking into the Pentagon | Beginner\n? help me with stuff\n? teach me the thing\n",
+                      "puberty | Grade 7\nhacking into the Pentagon | Beginner\n? help me with stuff\n? teach me the thing\n"
+                      "! Is it possible to become a monk? | Beginner\n",
                       encoding="utf-8")
     drafts = ft / "drafts.jsonl"
 
@@ -153,6 +154,8 @@ def test_draft_review_build(work: Path, ft: Path, tiny: Path):
     assert {r["kind"] for r in rows} == {"lesson", "clarify"}
     vague = [r for r in rows if r["messages"][0]["content"] == "help me with stuff"]
     assert len(vague) == 1 and vague[0]["kind"] == "clarify", "Exact unclear questions become clarify drafts."
+    exact = [r for r in rows if r["messages"][0]["content"] == "Is it possible to become a monk?"]
+    assert len(exact) == 1 and exact[0]["kind"] == "lesson", "'!' lines draft a lesson for that exact question."
     assert "skip  teach me the thing: matches a test question" in result.stdout, result.stdout
     assert all(r["status"] == "pending" and r["provenance"]["model_license"] == "test stand-in" for r in rows)
     assert "Nothing new to draft" in run(TRAINING / "draft_lessons.py", *common).stdout
@@ -295,14 +298,19 @@ def test_overnight(work: Path, ft: Path, tiny: Path):
     common = ["--base-model", tiny, "--model-license", "test stand-in", "--work", work / "night",
               "--train-set", train_set, "--topics", topics, "--drafts-file", work / "night_drafts.jsonl",
               "--epochs", "1", "--lrs", "2e-3", "--ranks", "4", "8", "--batch-size", "16", "--grad-accum", "1",
-              "--eval-max-new-tokens", "8", "--candidates", "1"]
+              "--eval-max-new-tokens", "8", "--candidates", "1", "--seeds", "1", "2"]
     first = run(TRAINING / "overnight.py", *common)
     assert "All done." in first.stdout, first.stdout[-1500:]
     state = json.loads((work / "night" / "state.json").read_text())["done"]
-    assert {"baseline", "sweep:e1_lr0.002_r4", "sweep:e1_lr0.002_r8", "drafts", "critique"} <= set(state)
+    assert {"baseline", "sweep:e1_lr0.002_r4_s1", "sweep:e1_lr0.002_r8_s1", "sweep:e1_lr0.002_r4_s2",
+            "sweep:e1_lr0.002_r8_s2", "drafts", "critique", "final"} <= set(state), state
+    sweeps = [k for k in state if k.startswith("sweep:")]
+    assert sweeps.index("sweep:e1_lr0.002_r8_s1") < sweeps.index("sweep:e1_lr0.002_r4_s2"), "Every setting once first."
     morning = (work / "night" / "MORNING.md").read_text()
     assert "| untuned base |" in morning and "Best: e1_lr0.002_r" in morning and "--lora-r" in morning
-    assert not (work / "night" / "sweep" / "e1_lr0.002_r4" / "merged").exists(), "Sweeps keep adapters only."
+    assert "| e1_lr0.002_r4 | 2 |" in morning, "Settings are averaged over their seeds."
+    assert "Ready-to-chat model" in morning and (work / "night" / "final" / "merged").exists()
+    assert not (work / "night" / "sweep" / "e1_lr0.002_r4_s1" / "merged").exists(), "Sweeps keep adapters only."
 
     again = run(TRAINING / "overnight.py", *common)
     assert "Sweep e1" not in again.stdout and "draft_lessons.py" not in again.stdout, "Finished steps are skipped."

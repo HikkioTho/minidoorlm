@@ -194,9 +194,9 @@ select,
   width: 100%;
   color: var(--fg);
   background: var(--bg);
-  border: var(--border-width) solid var(--line-soft);
+  /* fg-faint, not line-soft: a field's edge needs 3:1 contrast to be seen. */
+  border: var(--border-width) solid var(--fg-faint);
   border-radius: var(--radius);
-  outline: none;
 }
 
 .side-input {
@@ -207,6 +207,7 @@ select,
 .side-input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
   border-color: var(--accent);
 }
@@ -873,6 +874,35 @@ button:disabled {
   color: var(--fg-dim);
   line-height: 1.5;
   cursor: pointer;
+}
+
+.birth-date {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.birth-date-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.birth-date-row label {
+  display: block;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .consent-check input {

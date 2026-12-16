@@ -1,6 +1,6 @@
 # OpenDoor Privacy Policy
 
-Version 2026-12-11 · Draft for the friends beta. [OPERATOR NAME] must review this with a lawyer before a public launch.
+Version 2026-12-16 · Draft for the friends beta. [OPERATOR NAME] must review this with a lawyer before a public launch.
 
 When you learn with OpenDoor, you tell it what you don't know yet. We treat that as private. This policy says exactly what OpenDoor keeps, why, and how you control it. It covers the OpenDoor web app and its API.
 
@@ -56,7 +56,7 @@ Session summaries and mistake notes are encrypted at rest. Your data can only be
 
 ## Children
 
-OpenDoor is for people aged 13 and older. If you are under 18, a parent or guardian must agree to these terms with you. If you believe a child under 13 is using OpenDoor, contact us at [CONTACT EMAIL] and we will erase their data.
+OpenDoor is for people aged 13 and older. Before you set up, the app asks for your birth month and year. That date stays on your device: OpenDoor's server only learns whether you are 13 or older, and nothing is stored if you are not. If you are under 18, a parent or guardian must agree to these terms with you. If you believe a child under 13 is using OpenDoor, contact us at [CONTACT EMAIL] and we will erase their data.
 
 ## Your rights
 

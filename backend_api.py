@@ -128,6 +128,9 @@ class LearnerClaimRequest(BaseModel):
     user_email: str
     accept_terms_version: str
     remember_progress: bool = False
+    # The app asks for a birth month and year and sends only whether the
+    # learner is 13 or older; the date itself never leaves the device.
+    age_13_or_older: bool = False
 
 
 class PrivacySettingsRequest(BaseModel):
@@ -359,6 +362,7 @@ def health() -> Dict[str, Any]:
         "ok": True,
         "app": APP_NAME,
         "mode": os.getenv("OPENDOOR_ENV", "local"),
+        "legal_contact_configured": legal_contact_configured(),
         "security": {
             "api_key_required": SECURITY_CONFIG.require_api_key,
             "allowed_origins": list(SECURITY_CONFIG.allowed_origins),
@@ -461,7 +465,7 @@ def chat_client_host(request: Request) -> str:
 
 
 POLICY_DIR = Path(__file__).resolve().parent / "policies"
-POLICY_PAGES = {"terms": "terms_of_service.md", "privacy": "privacy_policy.md"}
+POLICY_PAGES = {"terms": "terms_of_service.md", "privacy": "privacy_policy.md", "ai notice": "ai_disclaimer.md"}
 
 
 def render_policy_markdown(text: str) -> str:
@@ -497,8 +501,30 @@ def render_policy_markdown(text: str) -> str:
     return "\n".join(parts)
 
 
+# Who runs OpenDoor, how to reach them, and whose laws apply. Set these in
+# the hosting dashboard (Render: Environment). Until they are set, the
+# policies say so plainly and /api/health reports legal_contact_configured
+# false.
+LEGAL_DETAILS = {
+    "[OPERATOR NAME]": ("OPENDOOR_OPERATOR_NAME", "OpenDoor's operator"),
+    "[CONTACT EMAIL]": ("OPENDOOR_CONTACT_EMAIL", "our contact address (not published yet; until then, use Erase on your Profile page)"),
+    "[JURISDICTION]": ("OPENDOOR_JURISDICTION", "the operator's home state"),
+}
+
+
+def legal_contact_configured() -> bool:
+    return all(os.getenv(variable, "").strip() for variable, _ in LEGAL_DETAILS.values())
+
+
+def fill_legal_details(text: str) -> str:
+    for placeholder, (variable, fallback) in LEGAL_DETAILS.items():
+        text = text.replace(placeholder, os.getenv(variable, "").strip() or fallback)
+    return text
+
+
 def policy_page(name: str) -> HTMLResponse:
-    body = render_policy_markdown((POLICY_DIR / POLICY_PAGES[name]).read_text(encoding="utf-8"))
+    text = fill_legal_details((POLICY_DIR / POLICY_PAGES[name]).read_text(encoding="utf-8"))
+    body = render_policy_markdown(text)
     return HTMLResponse(
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
@@ -519,6 +545,11 @@ def terms_page() -> HTMLResponse:
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy_page() -> HTMLResponse:
     return policy_page("privacy")
+
+
+@app.get("/ai-notice", response_class=HTMLResponse)
+def ai_notice_page() -> HTMLResponse:
+    return policy_page("ai notice")
 
 
 @app.get("/api/legal")
@@ -1141,6 +1172,9 @@ def claim_learner_endpoint(payload: LearnerClaimRequest) -> Dict[str, Any]:
     """
 
     from security.learner_privacy import LearnerAuthError, claim_learner
+
+    if not payload.age_13_or_older:
+        raise HTTPException(status_code=403, detail="OpenDoor is for people 13 and older.")
 
     email = normalize_user_email(payload.user_email)
     try:

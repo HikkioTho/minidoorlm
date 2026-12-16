@@ -89,6 +89,15 @@ def parse_topics(path: Path) -> List[Dict]:
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
+        if line.startswith("!"):
+            # "! Is it possible to become a monk? | Beginner" = an exact
+            # question that gets a lesson. Yes/no questions should open with
+            # the direct answer.
+            parts = [p.strip() for p in line[1:].split("|")]
+            if parts[0]:
+                topics.append({"topic": parts[0], "level": parts[1] if len(parts) > 1 and parts[1] else "Beginner",
+                               "style": "", "exact": True})
+            continue
         if line.startswith("?"):
             # "? teach me stuff" = an exact unclear question that should get
             # a Clarify reply (vague, gibberish, or missing its subject).
@@ -223,6 +232,10 @@ def main() -> int:
             skipped.append((item["topic"], reason))
             continue
 
+        if item.get("exact"):
+            jobs.append({"topic": item["topic"], "topic_key": key, "level": item["level"], "kind": "lesson",
+                         "prompt": item["topic"]})
+            continue
         if item.get("vague"):
             jobs.append({"topic": item["topic"], "topic_key": key, "level": item["level"], "kind": "clarify",
                          "prompt": item["topic"]})
@@ -253,6 +266,10 @@ def main() -> int:
         if job["kind"] == "clarify":
             return [{"role": "system", "content": CLARIFY_SYSTEM}, {"role": "user", "content": job["prompt"]}]
         system = SYSTEM_PROMPT + schema_description() + f"\nWrite it for this level: {job['level']}."
+        if re.match(r"^(?:is|are|can|could|do|does|did|should|will|would|was|were|has|have)\b", job["prompt"].strip(),
+                    re.IGNORECASE):
+            system += ("\nThe learner asked a yes/no question: begin the First Lesson with the direct answer "
+                       "(for example \"Yes, ...\" or \"Usually not, ...\"), then explain.")
         return [{"role": "system", "content": system}, *shots, {"role": "user", "content": job["prompt"]}]
 
     args.out.parent.mkdir(parents=True, exist_ok=True)

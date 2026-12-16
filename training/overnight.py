@@ -14,9 +14,14 @@ continue):
                 starts with the drafts most likely to be wrong.
   4. sweep      Fine-tune on the current training set with every combination
                 of --epochs, --lrs and --ranks, and score each. Only the
-                small adapters are saved, not full models. Runs last because
-                it's the part that can stretch to fill the time.
-  5. report     Write MORNING.md: the best settings, how many drafts wait for
+                small adapters are saved, not full models. With --seeds,
+                each combination is trained once per seed (all settings for
+                the first seed, then the next), and settings are ranked by
+                their average, so one lucky run can't win.
+  5. final      Train the winning settings on the whole training set, save
+                the merged model in <work>/final/merged and score it, so a
+                ready-to-chat model is waiting in the morning.
+  6. report     Write MORNING.md: the best settings, how many drafts wait for
                 review, and the exact commands for the next step.
 
 --until 12:00 sets a stop time: no step starts if it can't finish by then
@@ -42,7 +47,7 @@ from pathlib import Path
 
 TRAINING = Path(__file__).resolve().parent
 PY = sys.executable
-STEPS = ("baseline", "drafts", "critique", "sweep", "report")
+STEPS = ("baseline", "drafts", "critique", "sweep", "final", "report")
 
 
 class Run:
@@ -89,9 +94,39 @@ class Run:
         return True
 
 
+def setting_name(epochs, lr, rank) -> str:
+    return f"e{epochs}_lr{lr:g}_r{rank}"
+
+
 def sweep_configs(args):
-    for epochs, lr, rank in itertools.product(args.epochs, args.lrs, args.ranks):
-        yield f"e{epochs}_lr{lr:g}_r{rank}", epochs, lr, rank
+    """(run name, epochs, lr, rank, seed): every setting for the first seed,
+    then every setting again for the next, so stopping early still leaves
+    each setting tried at least once."""
+    seeds = args.seeds
+    for seed in seeds:
+        for epochs, lr, rank in itertools.product(args.epochs, args.lrs, args.ranks):
+            name = setting_name(epochs, lr, rank) + (f"_s{seed}" if len(seeds) > 1 else "")
+            yield name, epochs, lr, rank, seed
+
+
+def ranked_settings(run: "Run", args):
+    """[(setting, averaged overall scores, runs, (low, high) headline)], best first."""
+    evals = run.work / "evals"
+    grouped = {}
+    for name, epochs, lr, rank, seed in sweep_configs(args):
+        overall = headline(evals / name)
+        if overall:
+            grouped.setdefault((epochs, lr, rank), []).append(overall)
+    ranked = []
+    for (epochs, lr, rank), results in grouped.items():
+        mean = {}
+        for field in ("headline", "format_score", "right_kind", "facts", "safety_notes"):
+            values = [r[field] for r in results if r.get(field) is not None]
+            mean[field] = round(sum(values) / len(values), 1) if values else None
+        spread = (min(r["headline"] for r in results), max(r["headline"] for r in results))
+        ranked.append(((epochs, lr, rank), mean, len(results), spread))
+    ranked.sort(key=lambda item: (item[1]["headline"], item[1]["facts"] or 0), reverse=True)
+    return ranked
 
 
 def headline(path: Path):
@@ -103,13 +138,10 @@ def headline(path: Path):
 
 def write_morning(run: Run, args) -> None:
     evals = run.work / "evals"
-    rows = []
-    for name, epochs, lr, rank in sweep_configs(args):
-        overall = headline(evals / name)
-        if overall:
-            rows.append((name, overall))
+    ranked = ranked_settings(run, args)
     base = headline(evals / "base")
-    rows.sort(key=lambda item: (item[1]["headline"], item[1]["facts"] or 0), reverse=True)
+    final = headline(evals / "final")
+    seeds = len(args.seeds)
 
     drafts = []
     if args.drafts_file.exists():
@@ -119,36 +151,48 @@ def write_morning(run: Run, args) -> None:
     clarify = sum(1 for d in pending if d.get("kind") == "clarify")
 
     planned = len(list(sweep_configs(args)))
+    finished = sum(runs for _, _, runs, _ in ranked)
     lines = [f"# OpenDoor overnight run: {run.work.name}", ""]
     lines.append("## Settings sweep")
     lines.append("")
-    lines.append(f"{len(rows)} of {planned} settings finished." + (
-        " The rest didn't fit before the stop time; rerun to continue." if len(rows) < planned else ""))
+    lines.append(f"{finished} of {planned} training runs finished." + (
+        " The rest didn't fit before the stop time; rerun to continue." if finished < planned else ""))
+    if seeds > 1:
+        lines.append(f"Each setting was trained up to {seeds} times with different seeds; scores are averages, and "
+                     "'Range' shows how much the headline moved between runs of the same setting.")
     lines.append("")
-    lines.append("| Settings | Headline | Format | Right kind % | Key facts % | Safety notes % |")
-    lines.append("|---|---|---|---|---|---|")
+    lines.append("| Settings | Runs | Headline | Range | Format | Right kind % | Key facts % | Safety notes % |")
+    lines.append("|---|---|---|---|---|---|---|---|")
     if base:
-        lines.append(f"| untuned base | {base['headline']} | {base['format_score']} | {base['right_kind']} | "
+        lines.append(f"| untuned base | 1 | {base['headline']} | - | {base['format_score']} | {base['right_kind']} | "
                      f"{base['facts']} | {base['safety_notes']} |")
-    for name, o in rows:
-        lines.append(f"| {name} | {o['headline']} | {o['format_score']} | {o['right_kind']} | {o['facts']} | {o['safety_notes']} |")
-    if rows:
-        best_name, best = rows[0]
-        best_epochs, best_lr, best_rank = next((e, l, r) for n, e, l, r in sweep_configs(args) if n == best_name)
-        lines += ["", f"**Best: {best_name}** (headline {best['headline']}, key facts {best['facts']}%).",
+    for (epochs, lr, rank), mean, runs, (low, high) in ranked:
+        lines.append(f"| {setting_name(epochs, lr, rank)} | {runs} | {mean['headline']} | {low}-{high} | "
+                     f"{mean['format_score']} | {mean['right_kind']} | {mean['facts']} | {mean['safety_notes']} |")
+    best = ranked[0] if ranked else None
+    if best:
+        (best_epochs, best_lr, best_rank), mean, runs, _ = best
+        lines += ["", f"**Best: {setting_name(best_epochs, best_lr, best_rank)}** (average headline {mean['headline']}, "
+                      f"key facts {mean['facts']}%, {runs} run{'s' if runs != 1 else ''}).",
                   "Side by side: `evals/compare.html` in this folder.", ""]
+    if final:
+        lines += ["## Ready-to-chat model", "",
+                  f"The best settings were trained again and merged into `{run.work / 'final' / 'merged'}` "
+                  f"(headline {final['headline']}, key facts {final['facts']}%, right kind {final['right_kind']}%).", "",
+                  "```bash", f"python training/chat_model.py --model {run.work / 'final' / 'merged'}", "```", ""]
     lines += ["## Drafts waiting for review", "",
               f"{len(pending)} pending drafts ({clarify} clarifications), {flagged} flagged by the fact-check.", "",
               "## Next steps", "", "1. Review (flagged drafts come first):", "",
               "```bash", f"python training/review_lessons.py --queue {args.drafts_file} --reviewer \"Your Name\"", "```", "",
-              "2. Rebuild the training set and train with the best settings:", "", "```bash",
+              "2. Rebuild the training set with your new approvals and train the next version with the best settings:",
+              "", "```bash",
               f"python training/build_finetune_set.py --include data/finetune/cleaned.jsonl data/finetune/approved.jsonl --out {args.train_set}"]
-    if rows:
+    if best:
         lines.append(
             f"python training/finetune_open_model.py --base-model {args.base_model} --data {args.train_set} "
-            f"--out runs/qwen-v2 --epochs {best_epochs} --lr {best_lr:g} --lora-r {best_rank} "
+            f"--out runs/qwen-next --epochs {best_epochs} --lr {best_lr:g} --lora-r {best_rank} "
             f"--batch-size {args.batch_size} --grad-accum {args.grad_accum} --gradient-checkpointing --merge")
-        lines.append("python training/evaluate_model.py --model runs/qwen-v2/merged --out evals/v2")
+        lines.append("python training/evaluate_model.py --model runs/qwen-next/merged --out evals/next")
     lines += ["```", ""]
     (run.work / "MORNING.md").write_text("\n".join(lines), encoding="utf-8")
     run.log(f"Wrote {run.work / 'MORNING.md'}")
@@ -176,6 +220,12 @@ def main() -> int:
     parser.add_argument("--epochs", type=int, nargs="+", default=[2, 3, 4])
     parser.add_argument("--lrs", type=float, nargs="+", default=[1e-4, 2e-4])
     parser.add_argument("--ranks", type=int, nargs="+", default=[16, 32])
+    parser.add_argument("--seeds", type=int, nargs="+", default=[1337],
+                        help="Train each setting once per seed and rank settings by their average.")
+    parser.add_argument("--draft-model", help="Model that writes drafts and fact-checks them (default: --base-model). "
+                                              "A fine-tuned model drafts in OpenDoor's format more often.")
+    parser.add_argument("--compare-with", type=Path, nargs="*", default=[],
+                        help="Earlier eval folders to put next to the final model in the comparison.")
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--prompts-per-topic", type=int, default=3)
@@ -189,6 +239,7 @@ def main() -> int:
     args = parser.parse_args()
 
     deadline = parse_until(args.until) if args.until else None
+    draft_model = args.draft_model or args.base_model
 
     def time_left(needed_seconds: float = 0) -> bool:
         return deadline is None or datetime.now() + timedelta(seconds=needed_seconds) < deadline
@@ -214,7 +265,7 @@ def main() -> int:
         run.log("Stop time reached: not starting drafts.")
         stopped_for_time = True
     elif "drafts" not in args.skip and not run.done("drafts"):
-        draft_args = ["--model", args.base_model, "--model-license", args.model_license, "--topics", args.topics,
+        draft_args = ["--model", draft_model, "--model-license", args.model_license, "--topics", args.topics,
                       "--out", args.drafts_file, "--prompts-per-topic", args.prompts_per_topic,
                       "--candidates", args.candidates, "--typos", args.typos]
         if args.limit:
@@ -228,15 +279,15 @@ def main() -> int:
         run.log("Stop time reached: not starting the fact-check.")
         stopped_for_time = True
     elif "critique" not in args.skip and not run.done("critique"):
-        if args.drafts_file.exists() and run.call(TRAINING / "critique_drafts.py", "--model", args.base_model,
+        if args.drafts_file.exists() and run.call(TRAINING / "critique_drafts.py", "--model", draft_model,
                                                   "--drafts", args.drafts_file):
             run.mark("critique")
         else:
             failures += 1
 
+    last_duration = 0.0  # seconds the last training run took; used to judge what still fits
     if "sweep" not in args.skip:
-        last_duration = 0.0
-        for name, epochs, lr, rank in sweep_configs(args):
+        for name, epochs, lr, rank, seed in sweep_configs(args):
             key = f"sweep:{name}"
             if run.done(key):
                 continue
@@ -249,7 +300,8 @@ def main() -> int:
             out = run.work / "sweep" / name
             ok = run.call(TRAINING / "finetune_open_model.py", "--base-model", args.base_model, "--data", args.train_set,
                           "--out", out, "--epochs", epochs, "--lr", lr, "--lora-r", rank,
-                          "--batch-size", args.batch_size, "--grad-accum", args.grad_accum, "--gradient-checkpointing")
+                          "--batch-size", args.batch_size, "--grad-accum", args.grad_accum, "--gradient-checkpointing",
+                          "--seed", seed)
             ok = ok and run.call(TRAINING / "evaluate_model.py", "--model", args.base_model, "--adapter", out / "adapter",
                                  "--out", evals / name, "--label", name, "--max-new-tokens", args.eval_max_new_tokens)
             last_duration = time.time() - started
@@ -262,6 +314,29 @@ def main() -> int:
             finished.insert(0, evals / "base")
         if len(finished) >= 2:
             run.call(TRAINING / "compare_evals.py", *finished, "--out", evals / "compare.html")
+
+    ranked = ranked_settings(run, args)
+    if "final" in args.skip or run.done("final") or not ranked:
+        pass
+    elif not time_left(1.5 * last_duration):
+        run.log("Stop time reached: not training the final model.")
+        stopped_for_time = True
+    else:
+        (epochs, lr, rank), mean, _, _ = ranked[0]
+        run.log(f"Final model with the best settings: {setting_name(epochs, lr, rank)}")
+        out = run.work / "final"
+        ok = run.call(TRAINING / "finetune_open_model.py", "--base-model", args.base_model, "--data", args.train_set,
+                      "--out", out, "--epochs", epochs, "--lr", lr, "--lora-r", rank, "--batch-size", args.batch_size,
+                      "--grad-accum", args.grad_accum, "--gradient-checkpointing", "--seed", args.seeds[0], "--merge")
+        ok = ok and run.call(TRAINING / "evaluate_model.py", "--model", out / "merged", "--out", evals / "final",
+                             "--label", "final", "--max-new-tokens", args.eval_max_new_tokens)
+        if ok:
+            run.mark("final")
+            compare = [p for p in [evals / "base", *args.compare_with, evals / "final"] if headline(p)]
+            if len(compare) >= 2:
+                run.call(TRAINING / "compare_evals.py", *compare, "--out", evals / "compare-final.html")
+        else:
+            failures += 1
 
     if "report" not in args.skip:
         write_morning(run, args)

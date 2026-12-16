@@ -156,6 +156,24 @@ python training/compare_evals.py evals/v1 evals/v2 --out evals/compare.html
 
 ## Overnight runs
 
+Heavier nights:
+
+- `--seeds 1 2 3` trains every setting three times and ranks settings by
+  their average. Scores move about 3 points between identical runs, so a
+  single run can't tell close settings apart. Every setting runs once
+  before any repeats, so stopping early still covers the whole grid.
+- The `final` step trains the winning settings on the whole training set
+  and saves a merged, ready-to-chat model in `<work>/final/merged`.
+- `--draft-model runs/qwen-v3/merged` drafts and fact-checks with your
+  fine-tuned model, which follows the lesson format far more often.
+- Topic files: `topic | level` (one lesson), `! exact question | level` (a
+  lesson for that exact question; yes/no questions are told to answer
+  directly first), `? exact question` (an unclear question that should get
+  a Clarify). `training/topics_v4.txt` uses all three.
+- The eval has 108 questions, including `fact_trap` questions built from
+  confident mistakes (dog shows, home-growing laws, "stealing ideas") and
+  common myths. None overlap a training topic.
+
 Topic files can also hold exact unclear questions: a line starting with `?`
 (for example `? help me with stuff`) drafts a Clarify reply to that exact
 question. `training/topics_v3.txt` targets v2's weak spots: practical how-tos
