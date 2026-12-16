@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import ActionSpiral from "./ActionSpiral";
 import {
   BookOpen,
   DoorOpen,
@@ -525,8 +526,22 @@ function SelectedDoorPanel({ selectedRealm, selectRealm, growthState }) {
   );
 }
 
-function StartHere({ userEmail, selectedMode, setSelectedMode, onActivity }) {
+function StartHere({ userEmail, selectedMode, setSelectedMode, onActivity, prefill }) {
   const [message, setMessage] = useState("");
+  const textareaRef = useRef(null);
+
+  // A door picked from the action spiral fills the box and brings it into view.
+  useEffect(() => {
+    if (!prefill) return;
+    setMessage(prefill.text);
+    setSelectedMode("quick");
+    const box = textareaRef.current;
+    if (box) {
+      const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      box.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+      box.focus({ preventScroll: true });
+    }
+  }, [prefill]); // eslint-disable-line react-hooks/exhaustive-deps
   const [goal, setGoal] = useState("");
   const [level, setLevel] = useState("Beginner");
   const [result, setResult] = useState(null);
@@ -602,6 +617,7 @@ function StartHere({ userEmail, selectedMode, setSelectedMode, onActivity }) {
       </div>
 
       <textarea
+        ref={textareaRef}
         aria-busy={loading}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
@@ -817,14 +833,17 @@ function HomePage({
   onActivity,
 }) {
   const isPhone = useIsPhone();
+  const [prefill, setPrefill] = useState(null);
   const startHere = (
     <StartHere
       userEmail={userEmail}
       selectedMode={selectedMode}
       setSelectedMode={setSelectedMode}
       onActivity={onActivity}
+      prefill={prefill}
     />
   );
+  const spiral = <ActionSpiral onPick={(text) => setPrefill({ text, at: Date.now() })} />;
 
   // On a phone the question box comes right after the intro, so the first
   // screen is something to try, not a map to scroll past.
@@ -833,11 +852,13 @@ function HomePage({
       <PageIntro />
       {isPhone && <ResumeBanner homeState={homeState} />}
       {isPhone && startHere}
+      {isPhone && spiral}
       <FriendBetaBanner />
       {!isPhone && <ResumeBanner homeState={homeState} />}
       <YggdrasilHero selectedRealmId={selectedRealmId} selectRealm={selectRealm} growthState={growthState} />
       <SelectedDoorPanel selectedRealm={selectedRealm} selectRealm={selectRealm} growthState={growthState} />
       {!isPhone && startHere}
+      {!isPhone && spiral}
       <ScrollSectionPreviews />
     </>
   );
