@@ -1,0 +1,89 @@
+# v4 topics for draft_lessons.py. Use with --prompts-per-topic 1.
+#   "topic | level"          one lesson per topic
+#   "! exact question | lvl" a lesson for that exact question (yes/no
+#                            questions are told to answer directly first)
+#   "? exact question"       an unclear question that should get a Clarify
+# Topics that overlap the starter list, v3 or a test question are skipped.
+# When reviewing: add real steps and numbers, check facts against a trusted
+# source, and delete Safety Notes that don't name a real risk.
+
+# --- High school subjects ---
+cell division and mitosis | High school
+the Ottoman Empire | High school
+the Aztec Empire | High school
+the Meiji Restoration | High school
+the Treaty of Versailles | High school
+the Cuban Missile Crisis | High school
+the nitrogen cycle | High school
+kinetic and potential energy | High school
+logarithms | High school
+systems of equations | High school
+the unit circle | High school
+compound probability | High school
+persuasive techniques in advertising | High school
+chemical bonds | High school
+the electromagnetic spectrum | High school
+the Great Depression | High school
+slope-intercept form | Grade 9
+reading a scientific graph | Beginner
+writing a lab report | High school
+reading and understanding poetry | High school
+analyzing a short story | High school
+reading Shakespeare | High school
+the carbon cycle | High school
+how stars are born and die | High school
+
+# --- Practical skills with real risks (Safety Note needed) ---
+driving in snow | Beginner
+staying safe walking at night | Beginner
+storing leftovers safely | Beginner
+using a pressure cooker | Beginner
+mowing a lawn safely | Beginner
+pet first aid basics | Beginner
+using a chef's knife safely | Beginner
+changing a smoke detector battery | Beginner
+recognizing heat exhaustion | Beginner
+
+# --- Life and work skills ---
+negotiating a used car price | Beginner
+comparing phone plans | Beginner
+reading a utility bill | Beginner
+applying for college financial aid | Beginner
+choosing a college major | Beginner
+preparing for the SAT | High school
+writing a college application essay | High school
+getting a first part-time job | Beginner
+workplace etiquette at a first job | Beginner
+cooking simple pasta | Beginner
+making scrambled eggs | Beginner
+caring for a dog | Beginner
+caring for a cat | Beginner
+training a puppy to sit | Beginner
+starting a lawn-mowing business | Beginner
+starting a YouTube channel | Beginner
+
+# --- Yes/no questions: answer directly first ---
+! Is it possible to become a monk? | Beginner
+! Is it possible to learn a new language as an adult? | Beginner
+! Is it too late to learn piano at 30? | Beginner
+! Can you get into college without good grades? | Beginner
+! Is it possible to start a business with no money? | Beginner
+! Can you learn to code without a degree? | Beginner
+! Is it hard to become a nurse? | Beginner
+! Can you become a pilot if you wear glasses? | Beginner
+! Is it safe to swim right after eating? | Beginner
+! Do you need a license to go fishing? | Beginner
+! Is coding hard to learn? | Beginner
+! Can you become an electrician without going to college? | Beginner
+
+# --- Unclear questions ---
+? what about the second one
+? huh
+? i dont understand any of this
+? tell me about that thing
+? sdfghj
+? mnbvcx lkjh
+? teach me glorbonomics
+? how does the zibberflax work
+? what do i do now
+? is it that one

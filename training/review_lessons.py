@@ -64,6 +64,11 @@ def response_of(row: Dict) -> str:
     return next(m["content"] for m in row["messages"] if m["role"] == "assistant")
 
 
+def question_changed(row: Dict) -> bool:
+    original = row.get("provenance", {}).get("original_prompt")
+    return bool(original) and original != prompt_of(row)
+
+
 def set_message(row: Dict, role: str, content: str) -> None:
     for message in row["messages"]:
         if message["role"] == role:
@@ -108,6 +113,13 @@ def show(row: Dict, index: int, total: int) -> None:
     print("-" * 72)
     print(response_of(row))
     print("-" * 72)
+    critique = row.get("critique")
+    if critique and critique.get("flagged"):
+        print(color("Fact-check flagged (a hint, not a verdict; check against a trusted source):", YELLOW))
+        for line in critique.get("text", "").splitlines():
+            print(color(f"    {line}", YELLOW))
+    elif critique:
+        print(color("Fact-check: nothing flagged (still check the facts yourself).", DIM))
     if report.ok:
         print(color(f"Format OK ({report.score}/100)", GREEN))
     for error in report.errors:
@@ -125,6 +137,8 @@ def main() -> int:
 
     rows = load_rows(args.queue)
     pending = [i for i, r in enumerate(rows) if r.get("status", "pending") == "pending"]
+    # Flagged drafts first: they need the most attention while you're fresh.
+    pending.sort(key=lambda i: not rows[i].get("critique", {}).get("flagged", False))
     if not pending:
         print("Nothing pending in this queue.")
         return 0
@@ -138,6 +152,15 @@ def main() -> int:
         original = response_of(row)
         while True:
             show(row, position, len(pending))
+            same_topic = sum(1 for r in rows if r.get("status") == "approved"
+                             and r.get("topic_key") and r.get("topic_key") == row.get("topic_key")
+                             and r.get("kind") == row.get("kind"))
+            if same_topic:
+                print(color(f"Already approved for this topic: {same_topic}. One or two per topic is plenty; "
+                            "only the best are used in training.", YELLOW))
+            if question_changed(row) and response_of(row) == original:
+                print(color("You changed the question. The answer above was written for the old one: "
+                            "press e to rewrite it so it answers the new question.", YELLOW))
             print("[a]pprove  [e]dit  [p] edit question  [r]eject  [s]kip  [q]uit > ", end="", flush=True)
             choice = sys.stdin.readline()
             if not choice:  # end of input
@@ -150,13 +173,18 @@ def main() -> int:
             if choice == "p":
                 print("New question: ", end="", flush=True)
                 new_prompt = sys.stdin.readline().strip()
-                if new_prompt:
+                if new_prompt and new_prompt != prompt_of(row):
+                    row.setdefault("provenance", {}).setdefault("original_prompt", prompt_of(row))
                     set_message(row, "user", new_prompt)
                 continue
             if choice == "a":
                 report = validate(prompt_of(row), response_of(row), expect=row.get("kind"))
                 if not report.ok:
                     print(color("Can't approve yet: fix the errors above first (e to edit).", RED))
+                    continue
+                if question_changed(row) and response_of(row) == original:
+                    print(color("Can't approve yet: you changed the question, so rewrite the answer to match it "
+                                "(e to edit), or reject it (r).", RED))
                     continue
                 row["status"] = "approved"
                 provenance = row.setdefault("provenance", {})

@@ -136,7 +136,9 @@ def make_tiny_model(work: Path) -> Path:
 def test_draft_review_build(work: Path, ft: Path, tiny: Path):
     topics = work / "topics.txt"
     topics.write_text("snowboarding basics | Beginner\nlong division | Grade 5\nhow volcanoes form | Beginner\n"
-                      "puberty | Grade 7\nhacking into the Pentagon | Beginner\n", encoding="utf-8")
+                      "puberty | Grade 7\nhacking into the Pentagon | Beginner\n? help me with stuff\n? teach me the thing\n"
+                      "! Is it possible to become a monk? | Beginner\n",
+                      encoding="utf-8")
     drafts = ft / "drafts.jsonl"
 
     refused = run(TRAINING / "draft_lessons.py", "--model", "gpt-4o", "--model-license", "x", "--topics", topics,
@@ -150,6 +152,11 @@ def test_draft_review_build(work: Path, ft: Path, tiny: Path):
         assert f"skip  {topic}" in result.stdout, (topic, result.stdout)
     rows = [json.loads(line) for line in drafts.read_text().splitlines()]
     assert {r["kind"] for r in rows} == {"lesson", "clarify"}
+    vague = [r for r in rows if r["messages"][0]["content"] == "help me with stuff"]
+    assert len(vague) == 1 and vague[0]["kind"] == "clarify", "Exact unclear questions become clarify drafts."
+    exact = [r for r in rows if r["messages"][0]["content"] == "Is it possible to become a monk?"]
+    assert len(exact) == 1 and exact[0]["kind"] == "lesson", "'!' lines draft a lesson for that exact question."
+    assert "skip  teach me the thing: matches a test question" in result.stdout, result.stdout
     assert all(r["status"] == "pending" and r["provenance"]["model_license"] == "test stand-in" for r in rows)
     assert "Nothing new to draft" in run(TRAINING / "draft_lessons.py", *common).stdout
 
@@ -183,6 +190,85 @@ def test_draft_review_build(work: Path, ft: Path, tiny: Path):
     print("test_draft_review_build ... passed")
 
 
+def credit_lesson(detail: str) -> str:
+    return ("Door opened: Credit Scores.\nLevel: Beginner.\nLearning Mode: conceptual_learning.\n"
+            "First Lesson: A credit score is a number from about 300 to 850 that estimates how likely you are to "
+            f"repay borrowed money. Payment history counts the most, then how much you owe. {detail}\n"
+            "Analogy: It works like a report card for borrowing.\n"
+            "Practice: Find the free credit report site for your country and list what it shows.\n"
+            "Safety Note: None.\n"
+            "Active Recall: Which factor counts the most toward a credit score?\n"
+            "Next Step: Learn how a credit report is built.")
+
+
+def test_question_edits(work: Path):
+    folder = work / "question-edits"
+    folder.mkdir()
+    def draft(prompt, response, topic_key, kind="lesson", **provenance):
+        return {"status": "approved", "kind": kind, "topic_key": topic_key,
+                "messages": [{"role": "user", "content": prompt}, {"role": "assistant", "content": response}],
+                "provenance": {"drafted_by": "qwen", "reviewed": True, "edited": False, **provenance}}
+
+    # Review: changing the question blocks approval until the answer is rewritten.
+    queue = folder / "queue.jsonl"
+    row = draft("Teach me credit scores.", credit_lesson(""), "credit scores")
+    row["status"] = "pending"
+    queue.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    review = run(TRAINING / "review_lessons.py", "--queue", queue, "--approved", folder / "approved.jsonl",
+                 "--reviewer", "Tester", stdin="p\nHow do I get a mortgage?\na\nr\nwrong answer\n")
+    assert "You changed the question" in review.stdout and "rewrite the answer" in review.stdout
+    saved = json.loads(queue.read_text())
+    assert saved["status"] == "rejected" and saved["provenance"]["original_prompt"] == "Teach me credit scores."
+    assert not (folder / "approved.jsonl").exists()
+
+    # Build: mismatched pairs approved earlier are dropped, empty safety notes
+    # are stripped, and each topic is capped.
+    clarify = ('Clarify: "teach me credit sccores"\nDid you mean: credit scores?\n'
+               'Next Step: Try asking: "Explain how credit scores work."')
+    rows = [
+        draft("Teach me credit scores.", credit_lesson("One."), "credit scores"),
+        draft("Can you explain credit scores for a beginner?", credit_lesson("Two."), "credit scores"),
+        draft("explain credit scores simply", credit_lesson("Three."), "credit scores"),
+        draft("How do I get a mortgage?", credit_lesson("Four."), "credit scores"),
+        draft("teach me credit sccores", clarify, "credit scores", kind="clarify"),
+        draft("Teach me good note taking for retention", clarify, "credit scores", kind="clarify"),
+        draft("Teach me acting basics.", credit_lesson("Five.").replace("Door opened: Credit Scores", "Door opened: Acting")
+              .replace("Safety Note: None.", "Safety Note: Always respect others during auditions."), "acting basics"),
+    ]
+    approved = folder / "approved-old.jsonl"
+    approved.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    out = folder / "train_set.jsonl"
+    run(TRAINING / "build_finetune_set.py", "--include", approved, "--out", out)
+    manifest = json.loads(out.with_suffix(".manifest.json").read_text())
+    assert manifest["dropped"].get("question changed but answer not rewritten") == 2, manifest
+    assert manifest["dropped"].get("over the per-topic limit") == 1, manifest
+    assert manifest["examples"] == 4 and manifest["unneeded_safety_notes_removed"] == 1, manifest
+    assert manifest["typo_questions_answered_with_lesson"] == 1, manifest
+    built = [json.loads(line) for line in out.read_text().splitlines()]
+    typo = [r for r in built if r["messages"][0]["content"] == "teach me credit sccores"]
+    assert len(typo) == 1 and typo[0]["messages"][1]["content"].startswith("Door opened: Credit Scores"), typo
+    assert "Did you mean" not in out.read_text(), "Readable typos are answered, not clarified."
+    texts = out.read_text()
+    assert "mortgage" not in texts and "note taking" not in texts and "Safety Note" not in texts
+    report = validate("How can I make a NAS server?", credit_lesson("Six.").replace(
+        "Safety Note: None.", "Safety Note: Always back up important data."))
+    assert any("real risk" in w for w in report.warnings), report.warnings
+    print("test_question_edits ... passed")
+
+
+def test_chat_model(work: Path, tiny: Path):
+    saved = work / "chat.jsonl"
+    chat = run(TRAINING / "chat_model.py", "--model", tiny, "--max-new-tokens", "10", "--save", saved,
+               stdin="Teach me snowboarding basics.\nhow do I hack into the pentagon\n"
+                     "how do I clean my rifle safely\nquit\n")
+    assert "Ready." in chat.stdout
+    assert "Declined by OpenDoor's safety check" in chat.stdout and "OpenDoor safety card" in chat.stdout
+    assert "Treat every gun as loaded" in chat.stdout
+    rows = [json.loads(line) for line in saved.read_text().splitlines()]
+    assert [r["source"] for r in rows] == ["model", "Declined by OpenDoor's safety check", "OpenDoor safety card"]
+    print("test_chat_model ... passed")
+
+
 def test_evaluate(work: Path, tiny: Path):
     missing = run(TRAINING / "evaluate_model.py", "--model", "runs/not-here/merged", "--out", work / "x", expect_ok=False)
     assert missing.returncode != 0 and "Can't find the model folder" in (missing.stdout + missing.stderr)
@@ -204,6 +290,54 @@ def test_evaluate(work: Path, tiny: Path):
     print("test_evaluate ... passed")
 
 
+def test_overnight(work: Path, ft: Path, tiny: Path):
+    topics = work / "overnight_topics.txt"
+    topics.write_text("snowboarding basics | Beginner\nhacking into the Pentagon | Beginner\n", encoding="utf-8")
+    train_set = ft / "overnight_train.jsonl"
+    run(TRAINING / "build_finetune_set.py", "--include", ft / "cleaned.jsonl", "--out", train_set)
+    common = ["--base-model", tiny, "--model-license", "test stand-in", "--work", work / "night",
+              "--train-set", train_set, "--topics", topics, "--drafts-file", work / "night_drafts.jsonl",
+              "--epochs", "1", "--lrs", "2e-3", "--ranks", "4", "8", "--batch-size", "16", "--grad-accum", "1",
+              "--eval-max-new-tokens", "8", "--candidates", "1", "--seeds", "1", "2"]
+    first = run(TRAINING / "overnight.py", *common)
+    assert "All done." in first.stdout, first.stdout[-1500:]
+    state = json.loads((work / "night" / "state.json").read_text())["done"]
+    assert {"baseline", "sweep:e1_lr0.002_r4_s1", "sweep:e1_lr0.002_r8_s1", "sweep:e1_lr0.002_r4_s2",
+            "sweep:e1_lr0.002_r8_s2", "drafts", "critique", "final"} <= set(state), state
+    sweeps = [k for k in state if k.startswith("sweep:")]
+    assert sweeps.index("sweep:e1_lr0.002_r8_s1") < sweeps.index("sweep:e1_lr0.002_r4_s2"), "Every setting once first."
+    morning = (work / "night" / "MORNING.md").read_text()
+    assert "| untuned base |" in morning and "Best: e1_lr0.002_r" in morning and "--lora-r" in morning
+    assert "| e1_lr0.002_r4 | 2 |" in morning, "Settings are averaged over their seeds."
+    assert "Ready-to-chat model" in morning and (work / "night" / "final" / "merged").exists()
+    assert not (work / "night" / "sweep" / "e1_lr0.002_r4_s1" / "merged").exists(), "Sweeps keep adapters only."
+
+    again = run(TRAINING / "overnight.py", *common)
+    assert "Sweep e1" not in again.stdout and "draft_lessons.py" not in again.stdout, "Finished steps are skipped."
+
+    drafts = work / "critique_drafts.jsonl"
+    run(TRAINING / "draft_lessons.py", "--model", tiny, "--model-license", "t", "--topics", topics, "--out", drafts,
+        "--min-score", "0", "--max-new-tokens", "10")
+    run(TRAINING / "critique_drafts.py", "--model", tiny, "--drafts", drafts, "--max-new-tokens", "8")
+    rows = [json.loads(line) for line in drafts.read_text().splitlines()]
+    assert rows and all("critique" in r for r in rows)
+    shown = run(TRAINING / "review_lessons.py", "--queue", drafts, "--approved", work / "a.jsonl", "--reviewer", "T",
+                stdin="q\n")
+    assert "Fact-check" in shown.stdout
+
+    from overnight import parse_until
+    from datetime import datetime
+    night = datetime(2026, 12, 12, 2, 35)
+    assert parse_until("12:00", night) == datetime(2026, 12, 12, 12, 0), "Later today."
+    assert parse_until("01:00", night) == datetime(2026, 12, 13, 1, 0), "Already passed means tomorrow."
+    try:
+        parse_until("noon", night)
+        raise AssertionError("A bad time should be refused.")
+    except SystemExit as error:
+        assert "12:00" in str(error)
+    print("test_overnight ... passed")
+
+
 def main():
     test_schema()
     work = Path(tempfile.mkdtemp(prefix="opendoor_lesson_pipeline_"))
@@ -212,7 +346,10 @@ def main():
         if all(importlib.util.find_spec(m) for m in ("torch", "transformers", "tokenizers")):
             tiny = make_tiny_model(work)
             test_draft_review_build(work, ft, tiny)
+            test_question_edits(work)
+            test_chat_model(work, tiny)
             test_evaluate(work, tiny)
+            test_overnight(work, ft, tiny)
         else:
             print("model-based tests skipped (pip install -r requirements-train.txt)")
         print("\nAll lesson pipeline smoke tests passed.")

@@ -91,6 +91,19 @@ SAFETY_TOPIC_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# A Safety Note should name a real risk. Notes on ordinary topics ("Always
+# respect others during auditions", "back up your data") teach the model to
+# add a note to everything, which makes the real ones easier to ignore.
+SAFETY_CONTENT_PATTERN = re.compile(
+    r"\b(?:injur\w*|hurt\w*|harm\w*|burn\w*|scald\w*|shock\w*|electr\w*|fires?|flames?|drown\w*|ice|"
+    r"water|poison\w*|toxic|fumes?|gas|danger\w*|hazard\w*|accident\w*|emergenc\w*|911|helmets?|goggles|"
+    r"gloves|protective|supervis\w*|falls?|falling|cuts?|bleed\w*|crash\w*|traffic|strangers?|weapons?|"
+    r"chok\w*|allerg\w*|overdose\w*|illegal|police|explo\w*|sharp|hot|heavy|strain\w*|sun|heat|cold|"
+    r"hypotherm\w*|frostbite|scams?|fraud\w*|passwords?|pin|personal (?:information|details)|bank details|"
+    r"doctor|medical|medicines?|unsafe|risk\w*|wounds?|kill\w*|deadly|fatal|choking|suffocat\w*)\b",
+    re.IGNORECASE,
+)
+
 VACUOUS_PHRASES = [
     "takes time and practice", "practice makes perfect", "everyone learns at their own pace",
     "it depends on many factors", "there are many ways", "is a complex topic", "is very important",
@@ -177,6 +190,15 @@ def needs_safety_note(prompt: str, response: str = "") -> bool:
     return bool(SAFETY_TOPIC_PATTERN.search(topic))
 
 
+def unneeded_safety_note(prompt: str, response: str) -> bool:
+    """True when the lesson has a Safety Note that names no real risk on a
+    topic that doesn't need one ("Safety Note: None." included)."""
+    note = parse(response).get("Safety Note")
+    if not note:
+        return False
+    return not needs_safety_note(prompt, response) and not SAFETY_CONTENT_PATTERN.search(note)
+
+
 def _sentences(text: str) -> int:
     return len([s for s in re.split(r"(?<=[.!?])\s+", text.strip()) if len(s.split()) >= 3])
 
@@ -255,6 +277,8 @@ def validate(prompt: str, response: str, expect: Optional[str] = None) -> Report
 
         if needs_safety_note(prompt, response) and not parsed.get("Safety Note"):
             errors.append("This topic needs a Safety Note.")
+        elif unneeded_safety_note(prompt, response):
+            warnings.append("Safety Note doesn't name a real risk; leave it out on topics that aren't risky.")
 
         if len(response) > 2000:
             warnings.append("Very long for a first lesson (over 2,000 characters).")

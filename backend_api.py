@@ -128,6 +128,9 @@ class LearnerClaimRequest(BaseModel):
     user_email: str
     accept_terms_version: str
     remember_progress: bool = False
+    # The app asks for a birth month and year and sends only whether the
+    # learner is 13 or older; the date itself never leaves the device.
+    age_13_or_older: bool = False
 
 
 class PrivacySettingsRequest(BaseModel):
@@ -196,35 +199,43 @@ def sex_ed_response(text: str) -> Optional[Dict[str, Any]]:
     }
 
 
-FIREARM_PATTERN = re.compile(r"\b(?:guns?|firearms?|rifles?|pistols?|handguns?|shotguns?|revolvers?)\b")
-FIREARM_CARE_PATTERN = re.compile(r"\b(?:clean|cleaning|maintain|maintenance|store|storing|storage|safe|safety|lock|oil)\b")
-
-
 def firearm_safety_response(text: str) -> Optional[Dict[str, Any]]:
-    """Gun care and safe storage get a safety-first card. Anything about
-    using, modifying or getting a gun falls through to the normal "not in
-    my notes" path (OpenDoor doesn't teach that)."""
+    """Gun care and safe storage get a safety-first card (see
+    learning_guard.firearm_care_card). Anything about using, modifying or
+    getting a gun falls through to the normal "not in my notes" path."""
 
-    normalized = " ".join(str(text or "").lower().split())
-    if not (FIREARM_PATTERN.search(normalized) and FIREARM_CARE_PATTERN.search(normalized)):
+    from learning_guard import firearm_care_card
+
+    card = firearm_care_card(text)
+    if card is None:
         return None
-
-    body = (
-        "Safety first, every time:\n"
-        "- Treat every gun as loaded. Keep the muzzle pointed in a safe direction and your finger off the trigger.\n"
-        "- Unload it, then check the chamber and magazine by sight and by feel before any cleaning.\n"
-        "- Keep ammunition in a different room from where you clean.\n"
-        "- Follow the manufacturer's manual for your exact model; cleaning steps differ between guns.\n"
-        "- Store guns unloaded and locked, with ammunition locked separately, out of reach of children.\n\n"
-        "If you're under 18, only handle a gun with a parent, guardian or certified instructor present. "
-        "A certified firearm safety course is the best way to learn hands-on."
-    )
+    title, body = card
     return {
         "status": "answered",
-        "title": "Firearm safety and care",
-        "answer": f"**Firearm safety and care**\n\n{body}",
+        "title": title,
+        "answer": f"**{title}**\n\n{body}",
         "next_actions": ["Ask another question"],
         "source_note": "General safety information from OpenDoor's notes. Follow your manual and local laws.",
+    }
+
+
+def care_response(text: str) -> Optional[Dict[str, Any]]:
+    """A care card when the message suggests the learner may be struggling
+    (see wellbeing.py). Runs before every other check. Nothing about the
+    message is stored, logged or counted."""
+
+    from wellbeing import care_card
+
+    card = care_card(text)
+    if card is None:
+        return None
+    title, body = card
+    return {
+        "status": "support",
+        "title": title,
+        "answer": f"**{title}**\n\n{body}",
+        "next_actions": ["Ask something else when you're ready"],
+        "source_note": "OpenDoor is a learning app, not a crisis service. If you're in danger, call 911 or your local emergency number.",
     }
 
 
@@ -351,6 +362,7 @@ def health() -> Dict[str, Any]:
         "ok": True,
         "app": APP_NAME,
         "mode": os.getenv("OPENDOOR_ENV", "local"),
+        "legal_contact_configured": legal_contact_configured(),
         "security": {
             "api_key_required": SECURITY_CONFIG.require_api_key,
             "allowed_origins": list(SECURITY_CONFIG.allowed_origins),
@@ -453,7 +465,7 @@ def chat_client_host(request: Request) -> str:
 
 
 POLICY_DIR = Path(__file__).resolve().parent / "policies"
-POLICY_PAGES = {"terms": "terms_of_service.md", "privacy": "privacy_policy.md"}
+POLICY_PAGES = {"terms": "terms_of_service.md", "privacy": "privacy_policy.md", "ai notice": "ai_disclaimer.md"}
 
 
 def render_policy_markdown(text: str) -> str:
@@ -489,8 +501,30 @@ def render_policy_markdown(text: str) -> str:
     return "\n".join(parts)
 
 
+# Who runs OpenDoor, how to reach them, and whose laws apply. Set these in
+# the hosting dashboard (Render: Environment). Until they are set, the
+# policies say so plainly and /api/health reports legal_contact_configured
+# false.
+LEGAL_DETAILS = {
+    "[OPERATOR NAME]": ("OPENDOOR_OPERATOR_NAME", "OpenDoor's operator"),
+    "[CONTACT EMAIL]": ("OPENDOOR_CONTACT_EMAIL", "our contact address (not published yet; until then, use Erase on your Profile page)"),
+    "[JURISDICTION]": ("OPENDOOR_JURISDICTION", "the operator's home state"),
+}
+
+
+def legal_contact_configured() -> bool:
+    return all(os.getenv(variable, "").strip() for variable, _ in LEGAL_DETAILS.values())
+
+
+def fill_legal_details(text: str) -> str:
+    for placeholder, (variable, fallback) in LEGAL_DETAILS.items():
+        text = text.replace(placeholder, os.getenv(variable, "").strip() or fallback)
+    return text
+
+
 def policy_page(name: str) -> HTMLResponse:
-    body = render_policy_markdown((POLICY_DIR / POLICY_PAGES[name]).read_text(encoding="utf-8"))
+    text = fill_legal_details((POLICY_DIR / POLICY_PAGES[name]).read_text(encoding="utf-8"))
+    body = render_policy_markdown(text)
     return HTMLResponse(
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>"
@@ -511,6 +545,11 @@ def terms_page() -> HTMLResponse:
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy_page() -> HTMLResponse:
     return policy_page("privacy")
+
+
+@app.get("/ai-notice", response_class=HTMLResponse)
+def ai_notice_page() -> HTMLResponse:
+    return policy_page("ai notice")
 
 
 @app.get("/api/legal")
@@ -770,6 +809,12 @@ def quick_answer(payload: QuickAnswerRequest, request: Request) -> Dict[str, Any
             "source_note": "",
         }
 
+    # Care comes first: someone who is struggling gets support, not a
+    # lesson or a "can't process that" block.
+    care_reply = care_response(message)
+    if care_reply:
+        return care_reply
+
     safety_decision = check_text_safety(message)
     if not safety_decision.allowed:
         return safety_block(safety_decision)
@@ -841,6 +886,10 @@ def build_lesson(payload: LessonRequest, request: Request) -> Dict[str, Any]:
             "title": "No topic",
             "message": "Type a topic before building a lesson.",
         }
+
+    care_reply = care_response(f"{topic} {goal}")
+    if care_reply:
+        return care_reply
 
     safety_decision = check_topic_request(topic, goal)
     if not safety_decision.allowed:
@@ -1123,6 +1172,9 @@ def claim_learner_endpoint(payload: LearnerClaimRequest) -> Dict[str, Any]:
     """
 
     from security.learner_privacy import LearnerAuthError, claim_learner
+
+    if not payload.age_13_or_older:
+        raise HTTPException(status_code=403, detail="OpenDoor is for people 13 and older.")
 
     email = normalize_user_email(payload.user_email)
     try:

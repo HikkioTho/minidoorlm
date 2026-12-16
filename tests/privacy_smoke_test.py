@@ -55,7 +55,7 @@ TERMS = learner_privacy.TERMS_VERSION
 def claim(email, remember=False, terms=TERMS):
     return client.post(
         "/api/learner/claim",
-        json={"user_email": email, "accept_terms_version": terms, "remember_progress": remember},
+        json={"user_email": email, "accept_terms_version": terms, "age_13_or_older": True, "remember_progress": remember},
     )
 
 
@@ -76,6 +76,9 @@ def all_stored_text() -> str:
 def test_terms_must_be_accepted():
     assert claim("noterms@example.com", terms="old").status_code == 428
     assert client.get("/api/home", headers={"X-OpenDoor-Learner": "noterms@example.com"}).status_code == 401
+    under13 = client.post("/api/learner/claim", json={"user_email": "kid@example.com", "accept_terms_version": TERMS})
+    assert under13.status_code == 403 and "13" in under13.json()["detail"], "Under-13s (or no age answer) can't sign up."
+    assert claim("kid@example.com").status_code == 200, "Nothing was stored by the refused attempt."
     print("test_terms_must_be_accepted ... passed")
 
 
@@ -99,12 +102,12 @@ def test_saving_is_off_by_default_and_off_erases():
     assert client.get("/api/home", headers=h).json()["has_previous_session"] is False
 
     # Turn saving on, store something, then turn it off: it must be erased.
-    client.post("/api/privacy/settings", headers=h, json={"remember_progress": True})
+    client.post("/api/privacy/settings", headers=h, json={"age_13_or_older": True, "remember_progress": True})
     client.post("/api/session/close", headers=h, json={"active_topic": "Fractions", "last_summary": "Shaky."})
     client.post("/api/misconceptions", headers=h, json={"concept_id": "fractions", "description": "Adds denominators."})
     assert client.get("/api/home", headers=h).json()["has_previous_session"] is True
 
-    client.post("/api/privacy/settings", headers=h, json={"remember_progress": False})
+    client.post("/api/privacy/settings", headers=h, json={"age_13_or_older": True, "remember_progress": False})
     exported = client.get("/api/privacy/export", headers=h).json()["data"]
     assert not exported["session_snapshots"] and not exported["misconceptions"]
     print("test_saving_is_off_by_default_and_off_erases ... passed")
@@ -177,10 +180,25 @@ def test_inactive_learners_are_purged():
 
 
 def test_policy_pages_are_served():
-    for path in ("/terms", "/privacy"):
+    for path in ("/terms", "/privacy", "/ai-notice"):
         page = client.get(path)
         assert page.status_code == 200 and "OpenDoor" in page.text
     assert client.get("/api/legal").json()["terms_version"] == TERMS
+    for name in ("OPENDOOR_OPERATOR_NAME", "OPENDOOR_CONTACT_EMAIL", "OPENDOOR_JURISDICTION"):
+        os.environ.pop(name, None)
+    page = client.get("/privacy").text
+    assert "[CONTACT EMAIL]" not in page and "not published yet" in page
+    assert client.get("/api/health").json()["legal_contact_configured"] is False
+    os.environ.update({"OPENDOOR_OPERATOR_NAME": "Sam Example", "OPENDOOR_CONTACT_EMAIL": "privacy@example.org",
+                       "OPENDOOR_JURISDICTION": "New York"})
+    try:
+        terms = client.get("/terms").text
+        assert "Sam Example" in terms and "privacy@example.org" in terms and "New York" in terms
+        assert "[" not in terms.split("<body>")[1].split("Version")[0]
+        assert client.get("/api/health").json()["legal_contact_configured"] is True
+    finally:
+        for name in ("OPENDOOR_OPERATOR_NAME", "OPENDOOR_CONTACT_EMAIL", "OPENDOOR_JURISDICTION"):
+            os.environ.pop(name, None)
     print("test_policy_pages_are_served ... passed")
 
 

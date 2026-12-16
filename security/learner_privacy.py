@@ -51,7 +51,7 @@ from typing import Any, Dict, List, Optional
 from beta_config import get_beta_config
 
 TERMS_VERSION = "2026-12-10"
-PRIVACY_VERSION = "2026-12-11"
+PRIVACY_VERSION = "2026-12-16"
 
 DEFAULT_RETENTION_DAYS = 180
 RETENTION_CHOICES = (30, 90, 180, 365)

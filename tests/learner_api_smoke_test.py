@@ -54,7 +54,7 @@ def claim(email, remember=True):
 
     response = local().post(
         "/api/learner/claim",
-        json={"user_email": email, "accept_terms_version": TERMS_VERSION, "remember_progress": remember},
+        json={"user_email": email, "accept_terms_version": TERMS_VERSION, "age_13_or_older": True, "remember_progress": remember},
     )
     assert response.status_code == 200, response.text
     return {"X-OpenDoor-Learner": email, "X-OpenDoor-Learner-Key": response.json()["learner_key"]}

@@ -31,6 +31,14 @@ services:
         generateValue: true
       - key: OPENDOOR_DATA_KEY
         generateValue: true
+      # Shown in the Terms and Privacy Policy. Render asks for these when
+      # the Blueprint syncs; you can also set them under Environment.
+      - key: OPENDOOR_OPERATOR_NAME
+        sync: false
+      - key: OPENDOOR_CONTACT_EMAIL
+        sync: false
+      - key: OPENDOOR_JURISDICTION
+        sync: false
       # Never set OPENDOOR_UNLOCKED here: the chat lab's unlocked mode is
       # for a local machine only.
 
