@@ -36,6 +36,7 @@ import {
   getPrivacySettings,
   forgetLearnerKey,
   hasLearnerKey,
+  rememberedLearnerEmail,
   legalUrl,
   reviewHomework,
   sendFeedback,
@@ -151,7 +152,7 @@ const navItems = [
   { id: "chat", label: "Chat", icon: MessageCircle },
   { id: "profile", label: "Profile", icon: ShieldCheck },
   { id: "study", label: "Study", icon: BookOpen },
-  { id: "achievements", label: "Achievements", icon: Trophy },
+  { id: "achievements", label: "Achievements", short: "Awards", icon: Trophy },
   { id: "rules", label: "Rules", icon: Map },
 ];
 
@@ -321,8 +322,9 @@ function Sidebar({
               onClick={() => goToPage(item.id)}
               type="button"
             >
-              <Icon size={17} />
-              <span>{item.label}</span>
+              <Icon size={17} aria-hidden="true" />
+              <span className="nav-label">{item.label}</span>
+              <span className="nav-label-short" aria-hidden="true">{item.short || item.label}</span>
             </button>
           );
         })}
@@ -788,6 +790,21 @@ function ResultPanel({ result }) {
   );
 }
 
+const PHONE_QUERY = "(max-width: 760px)";
+
+// True on phone-width screens; follows rotation and window resizing.
+function useIsPhone() {
+  const [isPhone, setIsPhone] = useState(() => window.matchMedia?.(PHONE_QUERY).matches ?? false);
+  useEffect(() => {
+    const query = window.matchMedia?.(PHONE_QUERY);
+    if (!query) return undefined;
+    const update = () => setIsPhone(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return isPhone;
+}
+
 function HomePage({
   selectedRealm,
   selectedRealmId,
@@ -799,19 +816,28 @@ function HomePage({
   growthState,
   onActivity,
 }) {
+  const isPhone = useIsPhone();
+  const startHere = (
+    <StartHere
+      userEmail={userEmail}
+      selectedMode={selectedMode}
+      setSelectedMode={setSelectedMode}
+      onActivity={onActivity}
+    />
+  );
+
+  // On a phone the question box comes right after the intro, so the first
+  // screen is something to try, not a map to scroll past.
   return (
     <>
       <PageIntro />
+      {isPhone && <ResumeBanner homeState={homeState} />}
+      {isPhone && startHere}
       <FriendBetaBanner />
-      <ResumeBanner homeState={homeState} />
+      {!isPhone && <ResumeBanner homeState={homeState} />}
       <YggdrasilHero selectedRealmId={selectedRealmId} selectRealm={selectRealm} growthState={growthState} />
       <SelectedDoorPanel selectedRealm={selectedRealm} selectRealm={selectRealm} growthState={growthState} />
-      <StartHere
-        userEmail={userEmail}
-        selectedMode={selectedMode}
-        setSelectedMode={setSelectedMode}
-        onActivity={onActivity}
-      />
+      {!isPhone && startHere}
       <ScrollSectionPreviews />
     </>
   );
@@ -958,6 +984,9 @@ function ConsentGate({ userEmail, setUserEmail, onReady, termsChanged }) {
               className="side-input"
               type="email"
               required
+              autoComplete="email"
+              inputMode="email"
+              placeholder="you@example.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
             />
@@ -1184,7 +1213,7 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState("home");
   const [selectedRealmId, setSelectedRealmId] = useState("study");
   const [selectedMode, setSelectedMode] = useState("quick");
-  const [userEmail, setUserEmail] = useState("local_beta_user@example.local");
+  const [userEmail, setUserEmail] = useState(rememberedLearnerEmail);
   const [homeState, setHomeState] = useState(null);
   const [growthState, setGrowthState] = useState(null);
   const [lastActivity, setLastActivity] = useState(null);

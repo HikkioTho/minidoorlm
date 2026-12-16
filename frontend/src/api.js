@@ -132,6 +132,7 @@ async function postJson(path, payload, { keepalive = false, headers = {} } = {})
 // in a URL) with every request for this learner's data.
 
 const LEARNER_STORE = "opendoor.learners.v1";
+const LAST_LEARNER = "opendoor.lastLearner.v1";
 
 function readLearnerStore() {
   try {
@@ -165,6 +166,25 @@ function saveLearnerKey(email, key) {
   const id = normalizeEmail(email);
   memoryKeys[id] = key;
   writeLearnerStore({ ...readLearnerStore(), [id]: key });
+  try {
+    localStorage.setItem(LAST_LEARNER, id);
+  } catch {
+    // Storage blocked: the app asks again next visit.
+  }
+}
+
+// The learner who last set up on this device, so a reload opens their
+// learning instead of the sign-up screen. Empty when nobody has.
+export function rememberedLearnerEmail() {
+  if (MOCK_MODE) return "preview@example.com";
+  let last = "";
+  try {
+    last = localStorage.getItem(LAST_LEARNER) || "";
+  } catch {
+    return "";
+  }
+  if (last && getLearnerKey(last)) return last;
+  return Object.keys(readLearnerStore())[0] || "";
 }
 
 export function forgetLearnerKey(email) {
@@ -173,6 +193,11 @@ export function forgetLearnerKey(email) {
   const store = readLearnerStore();
   delete store[id];
   writeLearnerStore(store);
+  try {
+    if (localStorage.getItem(LAST_LEARNER) === id) localStorage.removeItem(LAST_LEARNER);
+  } catch {
+    // Nothing to clean up.
+  }
 }
 
 export function hasLearnerKey(email) {

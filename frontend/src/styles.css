@@ -1100,6 +1100,109 @@ button:disabled {
   }
 }
 
+/* ---------- Phone: app-style layout ----------
+   A slim header with just the brand, the developer panels hidden, and the
+   pages in a tab bar along the bottom where thumbs reach. */
+.nav-label-short {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+    padding-top: calc(var(--space-3) + env(safe-area-inset-top));
+    border-right: 0;
+    border-bottom: var(--border-width) solid var(--line-soft);
+  }
+
+  .brand-block {
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    color: var(--fg);
+    gap: var(--space-3);
+  }
+
+  .brand-block {
+    margin: 0;
+  }
+
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+
+  .brand-sub,
+  .sidebar .side-section,
+  .sidebar .api-status-card,
+  .sidebar .status-card,
+  .sidebar .ghost-button,
+  .sidebar .side-note {
+    display: none;
+  }
+
+  .nav-list {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+    margin: 0;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    overflow: visible;
+    background: var(--panel);
+    border-top: var(--border-width) solid var(--line-soft);
+  }
+
+  .nav-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 2px;
+    font-size: 0.66rem;
+    text-align: center;
+    border: 0;
+    border-top: var(--border-width-lg) solid transparent;
+    border-radius: 0;
+  }
+
+  .nav-item.active {
+    border-top-color: var(--accent);
+    border-bottom-color: transparent;
+  }
+
+  .nav-label {
+    display: none;
+  }
+
+  .nav-label-short {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .content-shell {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (max-width: 460px) {
   .yggdrasil-hero {
     grid-template-columns: 1fr;
