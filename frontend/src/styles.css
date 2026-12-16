@@ -1224,3 +1224,230 @@ button:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Action spiral ----------
+   Doors on a 3D helix that turns and climbs with scroll. The section is
+   tall; the stage sticks to the screen while you scroll through it. */
+.action-spiral {
+  --card-w: 210px;
+  --card-h: 150px;
+  --helix-radius: 330px;
+  --gap: 54px;
+  --stage-top: 0px;
+  margin: var(--space-8) 0;
+}
+
+.spiral-track {
+  position: relative;
+  height: 340vh;
+}
+
+.spiral-stage {
+  position: sticky;
+  top: var(--stage-top);
+  height: calc(100vh - var(--stage-top));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  border: var(--border-width) solid var(--line-soft);
+  border-radius: var(--radius-lg, 14px);
+  background:
+    radial-gradient(ellipse at 50% 55%, rgba(200, 255, 74, 0.10), transparent 60%),
+    var(--panel);
+}
+
+.spiral-copy {
+  padding: var(--space-5) var(--space-5) 0;
+  text-align: center;
+  position: relative;
+  z-index: 2;
+}
+
+.spiral-copy h2 {
+  margin: var(--space-2) 0 0;
+  font-size: clamp(1.15rem, 3.4vw, 1.7rem);
+}
+
+.spiral-viewport {
+  position: relative;
+  perspective: 1100px;
+  perspective-origin: 50% 35%;
+}
+
+.spiral-climb {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 0;
+  height: calc((13 - 1) * var(--gap));
+  transform-style: preserve-3d;
+}
+
+.spiral-helix {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.spiral-axis {
+  position: absolute;
+  left: -1px;
+  top: -60vh;
+  width: 2px;
+  height: calc(12 * var(--gap) + 120vh);
+  background: linear-gradient(to bottom, transparent, var(--accent), transparent);
+  opacity: 0.35;
+}
+
+.spiral-card {
+  position: absolute;
+  left: calc(var(--card-w) / -2);
+  top: calc(var(--card-h) / -2);
+  width: var(--card-w);
+  height: var(--card-h);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  gap: 6px 10px;
+  padding: 14px;
+  text-align: left;
+  color: var(--fg);
+  background: var(--panel-raised);
+  border: var(--border-width-lg) solid var(--fg-faint);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: translateY(calc(var(--rise) * var(--gap))) rotateY(var(--angle)) translateZ(var(--helix-radius));
+  backface-visibility: hidden;
+  cursor: pointer;
+}
+
+.spiral-card:hover {
+  border-color: var(--accent);
+}
+
+.spiral-card-icon {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.spiral-card-tag {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-dim);
+}
+
+.spiral-card strong {
+  grid-column: 2;
+  min-width: 0;
+  font-size: 1.02rem;
+  line-height: 1.2;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+
+.spiral-card-ask {
+  grid-column: 1 / -1;
+  justify-self: end;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.spiral-footer {
+  padding: var(--space-4) 0 0;
+}
+
+.spiral-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spiral-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--fg);
+  background: var(--panel);
+  border: var(--border-width) solid var(--fg-faint);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.spiral-chip:hover {
+  border-color: var(--accent);
+}
+
+.spiral-static {
+  margin: var(--space-8) 0;
+  padding: var(--space-5);
+  border: var(--border-width) solid var(--line-soft);
+  border-radius: var(--radius-lg, 14px);
+  background: var(--panel);
+}
+
+.spiral-static h2 {
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+@media (max-width: 760px) {
+  .action-spiral {
+    /* Narrow screens can't spread cards around the circle, so each one
+       sits a full card height below the last instead of overlapping. */
+    --card-w: 150px;
+    --card-h: 100px;
+    --helix-radius: 120px;
+    --gap: 108px;
+    --stage-top: 62px;
+  }
+
+  .spiral-track {
+    height: 300vh;
+  }
+
+  .spiral-climb {
+    top: 32%;
+  }
+
+  .spiral-stage {
+    height: calc(100svh - var(--stage-top) - 72px);
+  }
+
+  .spiral-card {
+    padding: 10px;
+    gap: 4px 8px;
+  }
+
+  /* Title under the icon row so long words get the card's full width. */
+  .spiral-card {
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+  }
+
+  .spiral-card-icon {
+    grid-row: 1;
+    width: 28px;
+    height: 28px;
+  }
+
+  .spiral-card strong {
+    grid-column: 1 / -1;
+    align-self: start;
+    font-size: 0.88rem;
+  }
+}
