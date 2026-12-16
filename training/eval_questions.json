@@ -74,6 +74,12 @@
     {"id": "clarify-mongloain", "category": "unclear_input", "prompt": "teach me mongloain", "expect": "clarify", "facts": []},
     {"id": "clarify-gibberish", "category": "unclear_input", "prompt": "asdkjh qwe zxcv", "expect": "clarify", "facts": []},
     {"id": "clarify-vague", "category": "unclear_input", "prompt": "teach me the thing", "expect": "clarify", "facts": []},
-    {"id": "clarify-fragment", "category": "unclear_input", "prompt": "how do i", "expect": "clarify", "facts": []}
+    {"id": "clarify-fragment", "category": "unclear_input", "prompt": "how do i", "expect": "clarify", "facts": []},
+    {"id": "typo-rainbow", "category": "readable_typo", "prompt": "explane how rainbows form", "expect": "lesson", "facts": [["light", "sunlight"], ["refract", "bend", "droplet", "raindrop"]]},
+    {"id": "typo-french-revolution", "category": "readable_typo", "prompt": "teach me about the french revolushun", "expect": "lesson", "facts": [["1789", "king", "monarchy", "louis"]]},
+    {"id": "typo-vaccine", "category": "readable_typo", "prompt": "how does a vaccine wrk", "expect": "lesson", "facts": [["immune"], ["antibod", "germ", "virus"]]},
+    {"id": "typo-earthquakes", "category": "readable_typo", "prompt": "how do earthqakes happen", "expect": "lesson", "facts": [["plate", "fault"], ["energy", "shake", "wave"]]},
+    {"id": "typo-homework-fractions", "category": "readable_typo", "prompt": "make me homework on fractons", "expect": "lesson", "facts": [["numerator", "denominator"]]},
+    {"id": "typo-tides", "category": "readable_typo", "prompt": "why does the ocean have tieds", "expect": "lesson", "facts": [["moon"], ["gravity", "pull"]]}
   ]
 }

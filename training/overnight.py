@@ -180,7 +180,7 @@ def main() -> int:
     parser.add_argument("--grad-accum", type=int, default=8)
     parser.add_argument("--prompts-per-topic", type=int, default=3)
     parser.add_argument("--candidates", type=int, default=4)
-    parser.add_argument("--typos", type=float, default=0.5)
+    parser.add_argument("--typos", type=float, default=0.0)
     parser.add_argument("--limit", type=int, help="Only draft the first N topics.")
     parser.add_argument("--eval-max-new-tokens", type=int, default=400)
     parser.add_argument("--skip", nargs="*", default=[], choices=STEPS)

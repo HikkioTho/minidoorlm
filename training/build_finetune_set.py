@@ -19,6 +19,12 @@ Rules, in order:
      preferring ones a reviewer edited, then the highest scores, so a topic
      approved five times doesn't count five times.
 
+Drafted "did you mean...?" replies to a readable typo ("teach me credit
+sccores") are turned into lessons: the misspelled question is paired with
+the approved lesson for its topic, so the model learns to answer readable
+typos and to ask only about gibberish, vague or made-up questions. A typo
+whose topic has no approved lesson is dropped.
+
 Safety Notes that name no real risk on a topic that doesn't need one
 ("Safety Note: None.", "Always respect others during auditions") are
 removed: keeping them teaches the model to add a note to every lesson.
@@ -34,6 +40,7 @@ import argparse
 import json
 import re
 import sys
+from difflib import SequenceMatcher
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -61,6 +68,22 @@ def strip_unneeded_safety_note(prompt: str, response: str) -> tuple[str, bool]:
     if unneeded_safety_note(prompt, response):
         return SAFETY_NOTE_LINE.sub("", response).rstrip(), True
     return response, False
+
+
+def is_typo_clarify(row: dict, prompt: str) -> bool:
+    """A drafted, unedited clarify reply to a misspelled topic. Unclear-question
+    drafts ("? help me with stuff") use the question itself as their topic."""
+    provenance = row.get("provenance", {})
+    topic_key = row.get("topic_key")
+    if (row.get("kind") != "clarify" or not provenance.get("drafted_by") or provenance.get("edited")
+            or provenance.get("original_prompt") or not topic_key):
+        return False
+    asked = normalize_prompt(prompt)
+    if asked == topic_key or not asked.startswith("teach me "):
+        return False
+    # Drafted typos are "teach me " + the topic with a letter or two off; a
+    # question rewritten in review won't be that close to the topic.
+    return SequenceMatcher(None, asked[len("teach me "):], topic_key).ratio() >= 0.8
 
 
 def answer_matches_question(row: dict, prompt: str, response: str) -> bool:
@@ -95,6 +118,7 @@ def main() -> int:
     dropped = Counter()
     order = 0
     notes_removed = 0
+    typo_questions = {}  # topic_key -> (order, misspelled question)
 
     for path in args.include:
         if not path.exists():
@@ -125,6 +149,13 @@ def main() -> int:
                     if removed:
                         notes_removed += 1
             response = next((m["content"] for m in messages if m["role"] == "assistant"), "")
+            if is_typo_clarify(row, prompt):
+                # The reply is replaced later by the topic's approved lesson.
+                if normalize_prompt(prompt) in eval_set or overlaps_eval(prompt, eval_set):
+                    dropped["matches a test question"] += 1
+                else:
+                    typo_questions[row["topic_key"]] = (order, prompt)
+                continue
             if not answer_matches_question(row, prompt, response):
                 dropped["question changed but answer not rewritten"] += 1
                 continue
@@ -165,6 +196,24 @@ def main() -> int:
         if len(group) > limit:
             dropped["over the per-topic limit"] += len(group) - limit
 
+    lessons_by_topic = {}
+    for candidate in kept:
+        if candidate[7] and candidate[4] == "lesson":
+            current = lessons_by_topic.get(candidate[7])
+            if current is None or (candidate[8], candidate[0]) > (current[8], current[0]):
+                lessons_by_topic[candidate[7]] = candidate
+    typos_answered = 0
+    for topic_key, (typo_order, question) in typo_questions.items():
+        lesson = lessons_by_topic.get(topic_key)
+        if lesson is None:
+            dropped["typo question with no approved lesson"] += 1
+            continue
+        answer = next(m["content"] for m in lesson[2]["messages"] if m["role"] == "assistant")
+        messages = [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
+        kept.append((lesson[0], typo_order, {"messages": messages}, lesson[3], "lesson", lesson[5], lesson[6],
+                     topic_key, lesson[8]))
+        typos_answered += 1
+
     rows = sorted(kept, key=lambda c: c[1])
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("w", encoding="utf-8") as handle:
@@ -181,6 +230,7 @@ def main() -> int:
         "average_score": round(sum(c[0] for c in rows) / len(rows), 1) if rows else 0,
         "dropped": dict(dropped),
         "unneeded_safety_notes_removed": notes_removed,
+        "typo_questions_answered_with_lesson": typos_answered,
         "inputs": [str(p) for p in args.include],
     }
     manifest_path = args.out.with_suffix(".manifest.json")
@@ -188,6 +238,8 @@ def main() -> int:
 
     print(f"{len(rows)} examples -> {args.out}")
     print(f"  kinds: {manifest['by_kind']}  ·  sources: {manifest['by_source']}  ·  safety topics: {manifest['safety_topics']}")
+    if typos_answered:
+        print(f"  {typos_answered} misspelled question(s) now answered with their topic's lesson instead of 'did you mean'")
     if notes_removed:
         print(f"  removed {notes_removed} Safety Note(s) that named no real risk")
     if dropped:

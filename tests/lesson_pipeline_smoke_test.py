@@ -240,6 +240,11 @@ def test_question_edits(work: Path):
     assert manifest["dropped"].get("question changed but answer not rewritten") == 2, manifest
     assert manifest["dropped"].get("over the per-topic limit") == 1, manifest
     assert manifest["examples"] == 4 and manifest["unneeded_safety_notes_removed"] == 1, manifest
+    assert manifest["typo_questions_answered_with_lesson"] == 1, manifest
+    built = [json.loads(line) for line in out.read_text().splitlines()]
+    typo = [r for r in built if r["messages"][0]["content"] == "teach me credit sccores"]
+    assert len(typo) == 1 and typo[0]["messages"][1]["content"].startswith("Door opened: Credit Scores"), typo
+    assert "Did you mean" not in out.read_text(), "Readable typos are answered, not clarified."
     texts = out.read_text()
     assert "mortgage" not in texts and "note taking" not in texts and "Safety Note" not in texts
     report = validate("How can I make a NAS server?", credit_lesson("Six.").replace(

@@ -184,7 +184,10 @@ def main() -> int:
     parser.add_argument("--few-shot", type=int, default=3)
     parser.add_argument("--prompts-per-topic", type=int, default=2, help="Different learner phrasings per topic.")
     parser.add_argument("--candidates", type=int, default=3, help="Drafts per prompt; the best one is kept.")
-    parser.add_argument("--typos", type=float, default=0.25, help="Share of topics that also get a clarification example.")
+    parser.add_argument("--typos", type=float, default=0.0,
+                        help="Share of topics that also get a misspelled question. The training-set build "
+                             "answers those with the topic's lesson. To teach when to ask, use '? question' "
+                             "lines in the topics file instead.")
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--max-new-tokens", type=int, default=450)
     parser.add_argument("--batch-size", type=int, default=4)
