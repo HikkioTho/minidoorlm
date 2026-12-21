@@ -137,7 +137,8 @@ def test_draft_review_build(work: Path, ft: Path, tiny: Path):
     topics = work / "topics.txt"
     topics.write_text("snowboarding basics | Beginner\nlong division | Grade 5\nhow volcanoes form | Beginner\n"
                       "puberty | Grade 7\nhacking into the Pentagon | Beginner\n? help me with stuff\n? teach me the thing\n"
-                      "! Is it possible to become a monk? | Beginner\n",
+                      "! Is it possible to become a monk? | Beginner\n"
+                      "@ help me build a habit tracker app myself | Beginner\n",
                       encoding="utf-8")
     drafts = ft / "drafts.jsonl"
 
@@ -151,11 +152,13 @@ def test_draft_review_build(work: Path, ft: Path, tiny: Path):
     for topic in ("how volcanoes form", "puberty", "hacking into the Pentagon"):
         assert f"skip  {topic}" in result.stdout, (topic, result.stdout)
     rows = [json.loads(line) for line in drafts.read_text().splitlines()]
-    assert {r["kind"] for r in rows} == {"lesson", "clarify"}
+    assert {r["kind"] for r in rows} == {"lesson", "clarify", "mentor"}
     vague = [r for r in rows if r["messages"][0]["content"] == "help me with stuff"]
     assert len(vague) == 1 and vague[0]["kind"] == "clarify", "Exact unclear questions become clarify drafts."
     exact = [r for r in rows if r["messages"][0]["content"] == "Is it possible to become a monk?"]
     assert len(exact) == 1 and exact[0]["kind"] == "lesson", "'!' lines draft a lesson for that exact question."
+    mentor = [r for r in rows if r["messages"][0]["content"] == "help me build a habit tracker app myself"]
+    assert len(mentor) == 1 and mentor[0]["kind"] == "mentor", "'@' lines draft a mentor reply."
     assert "skip  teach me the thing: matches a test question" in result.stdout, result.stdout
     assert all(r["status"] == "pending" and r["provenance"]["model_license"] == "test stand-in" for r in rows)
     assert "Nothing new to draft" in run(TRAINING / "draft_lessons.py", *common).stdout
@@ -269,6 +272,66 @@ def test_chat_model(work: Path, tiny: Path):
     print("test_chat_model ... passed")
 
 
+MENTOR_REPLY = (
+    "Project: Habit Tracker.\nLevel: Beginner.\n"
+    "Goal: A small app where you tick off a habit each day and see your streak.\n"
+    "Tools to Learn: tkinter for the window, sqlite3 to save each check-in, datetime for dates.\n"
+    "First Milestone: A window with one button that prints today's date when clicked.\n"
+    "Roadmap: 1) Make the window and button. 2) Save each click with the date. 3) Count the streak on start.\n"
+    "Figure Out Yourself: How do you run a function when a button is clicked? How do you count days in a row?\n"
+    "Watch Out For: Two clicks on the same day shouldn't count twice.\n"
+    "Next Step: Send me your code when the button works, and I'll give hints for saving."
+)
+
+
+def test_mentor_schema():
+    good = validate("help me build a habit tracker myself", MENTOR_REPLY, expect="mentor")
+    assert good.ok and good.kind == "mentor" and good.score == 100, good.summary()
+    with_code = MENTOR_REPLY.replace("Next Step:", "def check_in():\n    save(today)\nNext Step:")
+    assert any("finished code" in e for e in validate("x", with_code, expect="mentor").errors)
+    thin = MENTOR_REPLY.replace("1) Make the window and button. 2) Save each click with the date. 3) Count the "
+                                "streak on start.", "Make it and save it.")
+    assert any("3 numbered steps" in e for e in validate("x", thin, expect="mentor").errors)
+    one_question = MENTOR_REPLY.replace(" How do you count days in a row?", "")
+    assert any("2 questions" in e for e in validate("x", one_question, expect="mentor").errors)
+    lesson = validate("x", GOOD_LESSON, expect="mentor")
+    assert any("Expected a mentor" in e for e in lesson.errors), "A lesson where a mentor reply belongs is wrong."
+    print("test_mentor_schema ... passed")
+
+
+def test_reference_drafts(work: Path, tiny: Path):
+    """Imported reference answers ground drafts, show up in review, and the
+    build records which dataset and license the lessons came from."""
+    folder = work / "reference"
+    folder.mkdir()
+    ref = folder / "reference.jsonl"
+    ref.write_text(json.dumps({"question": "Why do leaves fall off trees in autumn?",
+                               "answer": "Trees drop leaves to save water and energy in winter.", "kind": "lesson",
+                               "dataset": "leafdata", "license": "CC0-1.0", "made_by": "human",
+                               "source": "https://example.org"}) + "\n", encoding="utf-8")
+    drafts = folder / "drafts.jsonl"
+    run(TRAINING / "draft_lessons.py", "--model", tiny, "--model-license", "test", "--reference", ref,
+        "--out", drafts, "--candidates", "1", "--max-new-tokens", "12", "--min-score", "0", "--few-shot", "0")
+    row = json.loads(drafts.read_text().splitlines()[0])
+    assert row["messages"][0]["content"] == "Why do leaves fall off trees in autumn?"
+    assert row["provenance"]["reference"]["dataset"] == "leafdata"
+    shown = run(TRAINING / "review_lessons.py", "--queue", drafts, "--approved", folder / "approved.jsonl",
+                "--reviewer", "Tester", stdin="q\n")
+    assert "Reference answer (leafdata, CC0-1.0)" in shown.stdout
+
+    row.update(status="approved")
+    row["provenance"].update(reviewed=True)
+    row["messages"][1]["content"] = GOOD_LESSON.replace("Snowboarding Basics", "Why Leaves Fall")
+    approved = folder / "approved.jsonl"
+    approved.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    out = folder / "train_set.jsonl"
+    run(TRAINING / "build_finetune_set.py", "--include", approved, "--out", out)
+    manifest = json.loads(out.with_suffix(".manifest.json").read_text())
+    assert manifest["reference_datasets"] == [{"dataset": "leafdata", "license": "CC0-1.0", "made_by": "human",
+                                               "source": "https://example.org", "lessons": 1}], manifest
+    print("test_reference_drafts ... passed")
+
+
 def test_evaluate(work: Path, tiny: Path):
     missing = run(TRAINING / "evaluate_model.py", "--model", "runs/not-here/merged", "--out", work / "x", expect_ok=False)
     assert missing.returncode != 0 and "Can't find the model folder" in (missing.stdout + missing.stderr)
@@ -347,6 +410,8 @@ def main():
             tiny = make_tiny_model(work)
             test_draft_review_build(work, ft, tiny)
             test_question_edits(work)
+            test_mentor_schema()
+            test_reference_drafts(work, tiny)
             test_chat_model(work, tiny)
             test_evaluate(work, tiny)
             test_overnight(work, ft, tiny)
