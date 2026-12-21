@@ -20,6 +20,22 @@ A clarification (the input was unclear, misspelled or nonsense) uses:
     Did you mean:          optional  likely intended topics
     Next Step:             required  how to ask again
 
+A mentor reply (the learner wants to build or make something themselves:
+"help me build X, don't do it for me") coaches instead of doing the work:
+
+    Project:               required  what they're building, as a title
+    Level:                 required
+    Goal:                  optional  what it should do, in a sentence
+    Tools to Learn:        required  what to use, and what each is for
+    First Milestone:       required  the smallest working piece to try first
+    Roadmap:               required  3+ ordered steps, "1) ... 2) ... 3) ..."
+    Figure Out Yourself:   required  2+ questions the learner researches
+    Watch Out For:         optional  an edge case or common trap
+    Safety Note:           REQUIRED for risky projects, as for lessons
+    Next Step:             required  how to come back for help
+
+Mentor replies never contain the finished code or the full answer.
+
 `validate(prompt, response)` scores a response 0-100 and lists what's wrong.
 Every tool uses it: cleaning, drafting, review, evaluation.
 """
@@ -38,6 +54,20 @@ LESSON_REQUIRED = {"Door opened", "Level", "Learning Mode", "First Lesson", "Act
 
 CLARIFY_FIELDS = ["Clarify", "Did you mean", "Next Step"]
 CLARIFY_REQUIRED = {"Clarify", "Next Step"}
+
+MENTOR_FIELDS = [
+    "Project", "Level", "Goal", "Tools to Learn", "First Milestone", "Roadmap", "Figure Out Yourself",
+    "Watch Out For", "Safety Note", "Next Step",
+]
+MENTOR_REQUIRED = {"Project", "Level", "Tools to Learn", "First Milestone", "Roadmap", "Figure Out Yourself",
+                   "Next Step"}
+
+# Finished code in a mentor reply: the learner asked to do the work themselves.
+CODE_PATTERN = re.compile(
+    r"```|^\s*(?:def |class |import |from \w+ import|function |const |let |var |public |#include)|"
+    r"\w+\([^)]*\)\s*[:{]\s*$|;\s*$",
+    re.MULTILINE,
+)
 
 # Older or invented names mapped onto the canonical fields.
 ALIASES = {
@@ -62,6 +92,20 @@ ALIASES = {
     "topic": "Door opened",
     "lesson": "First Lesson",
     "explanation": "First Lesson",
+    "project name": "Project",
+    "tools": "Tools to Learn",
+    "tools to use": "Tools to Learn",
+    "what you'll need": "Tools to Learn",
+    "milestone": "First Milestone",
+    "first step": "First Milestone",
+    "steps": "Roadmap",
+    "plan": "Roadmap",
+    "questions to research": "Figure Out Yourself",
+    "figure it out": "Figure Out Yourself",
+    "things to figure out": "Figure Out Yourself",
+    "edge case": "Watch Out For",
+    "watch out": "Watch Out For",
+    "gotcha": "Watch Out For",
 }
 
 LEVEL_PATTERN = re.compile(
@@ -131,7 +175,7 @@ class ParsedResponse:
 
 @dataclass
 class Report:
-    kind: str  # "lesson" | "clarify" | "unformatted"
+    kind: str  # "lesson" | "clarify" | "mentor" | "unformatted"
     score: int
     errors: List[str]
     warnings: List[str]
@@ -149,7 +193,7 @@ class Report:
 
 def canonical_name(raw: str) -> Optional[str]:
     cleaned = " ".join(raw.strip().split())
-    for name in LESSON_FIELDS + CLARIFY_FIELDS:
+    for name in LESSON_FIELDS + CLARIFY_FIELDS + MENTOR_FIELDS:
         if cleaned.lower() == name.lower():
             return name
     return ALIASES.get(cleaned.lower())
@@ -182,9 +226,19 @@ def parse(response: str) -> ParsedResponse:
     return parsed
 
 
+def response_kind(names: List[str]) -> str:
+    """"clarify", "mentor" or "lesson", from the fields a response uses."""
+    if "Clarify" in names:
+        return "clarify"
+    if "Project" in names or "Roadmap" in names or "Figure Out Yourself" in names:
+        return "mentor"
+    return "lesson"
+
+
 def needs_safety_note(prompt: str, response: str = "") -> bool:
     topic = prompt
-    door = parse(response).get("Door opened") if response else None
+    parsed_response = parse(response) if response else None
+    door = (parsed_response.get("Door opened") or parsed_response.get("Project")) if parsed_response else None
     if door:
         topic += " " + door
     return bool(SAFETY_TOPIC_PATTERN.search(topic))
@@ -204,8 +258,8 @@ def _sentences(text: str) -> int:
 
 
 def validate(prompt: str, response: str, expect: Optional[str] = None) -> Report:
-    """Score a response against the schema. ``expect`` ("lesson" or
-    "clarify") makes answering with the wrong kind an error."""
+    """Score a response against the schema. ``expect`` ("lesson", "clarify"
+    or "mentor") makes answering with the wrong kind an error."""
 
     parsed = parse(response)
     names = parsed.names()
@@ -215,8 +269,11 @@ def validate(prompt: str, response: str, expect: Optional[str] = None) -> Report
     if not parsed.fields:
         return Report("unformatted", 0, ["No 'Field: value' lines; not in OpenDoor's lesson format."], [])
 
-    kind = "clarify" if names[0] == "Clarify" or "Clarify" in names else "lesson"
-    order, required = (CLARIFY_FIELDS, CLARIFY_REQUIRED) if kind == "clarify" else (LESSON_FIELDS, LESSON_REQUIRED)
+    kind = response_kind(names)
+    order, required = {
+        "clarify": (CLARIFY_FIELDS, CLARIFY_REQUIRED),
+        "mentor": (MENTOR_FIELDS, MENTOR_REQUIRED),
+    }.get(kind, (LESSON_FIELDS, LESSON_REQUIRED))
 
     if expect and expect != kind:
         errors.append(f"Expected a {expect}, got a {kind}.")
@@ -285,6 +342,30 @@ def validate(prompt: str, response: str, expect: Optional[str] = None) -> Report
         optional_count = sum(1 for n in ("Analogy", "Common Misconception", "Practice", "Next Step") if parsed.get(n))
         if optional_count == 0:
             warnings.append("No Analogy, Misconception, Practice or Next Step: a bare lesson.")
+    elif kind == "mentor":
+        if CODE_PATTERN.search(response):
+            errors.append("Contains finished code: a mentor reply coaches, the learner writes it.")
+        roadmap = parsed.get("Roadmap") or ""
+        if roadmap and len(re.findall(r"(?:^|\s)\d+[.)]\s", " " + roadmap)) < 3:
+            errors.append("Roadmap needs at least 3 numbered steps, like '1) ... 2) ... 3) ...'.")
+        questions = parsed.get("Figure Out Yourself") or ""
+        if questions and questions.count("?") < 2:
+            errors.append("Figure Out Yourself needs at least 2 questions for the learner to research.")
+        milestone = parsed.get("First Milestone") or ""
+        if milestone and len(milestone) < 30:
+            warnings.append("First Milestone is very short; say what working looks like.")
+        tools = parsed.get("Tools to Learn") or ""
+        if tools and len(tools) < 25:
+            warnings.append("Tools to Learn should say what each tool is for.")
+        level = parsed.get("Level")
+        if level and not LEVEL_PATTERN.match(level.rstrip(". ")):
+            warnings.append(f"Unusual Level '{level}'.")
+        if needs_safety_note(prompt, response) and not parsed.get("Safety Note"):
+            errors.append("This project needs a Safety Note.")
+        elif unneeded_safety_note(prompt, response):
+            warnings.append("Safety Note doesn't name a real risk; leave it out on projects that aren't risky.")
+        if len(response) > 2600:
+            warnings.append("Very long for a mentor reply (over 2,600 characters).")
     else:
         clarify = parsed.get("Clarify") or ""
         if clarify and len(clarify) < 20:
@@ -313,7 +394,7 @@ def normalize(response: str) -> Tuple[str, List[str]]:
         else:
             merged[name] = value
 
-    order = CLARIFY_FIELDS if "Clarify" in merged else LESSON_FIELDS
+    order = {"clarify": CLARIFY_FIELDS, "mentor": MENTOR_FIELDS}.get(response_kind(list(merged)), LESSON_FIELDS)
     names = sorted((n for n in merged if n in order), key=order.index)
     if names != [n for n in merged if n in order]:
         changes.append("reordered fields")
@@ -340,4 +421,24 @@ def schema_description() -> str:
         "Safety Note: <ONLY for topics with physical, chemical, electrical, medical or outdoor risk>.\n"
         "Active Recall: <one question that checks understanding>.\n"
         "Next Step: <what to learn next>."
+    )
+
+
+def mentor_description() -> str:
+    """Plain-language spec for mentor replies, used in drafting prompts."""
+
+    return (
+        "The learner wants to build or make this themselves. Coach them; do not do it for them. Never write "
+        "the finished code, full solution or complete text. Write plain-text 'Field: value' lines, one per "
+        "line, in exactly this order, with no markdown and no other text:\n"
+        "Project: <what they're building, as a title>.\n"
+        "Level: <Beginner, Intermediate or Advanced>.\n"
+        "Goal: <what it should do, in one sentence>.\n"
+        "Tools to Learn: <the tools, libraries or materials to use, and what each one is for>.\n"
+        "First Milestone: <the smallest working piece to get going first, and how they'll know it works>.\n"
+        "Roadmap: <3-8 ordered steps on one line: 1) ... 2) ... 3) ...>.\n"
+        "Figure Out Yourself: <2-4 questions they should research and answer on their own>.\n"
+        "Watch Out For: <one edge case or common trap>.\n"
+        "Safety Note: <ONLY for projects with physical, chemical, electrical, medical or outdoor risk>.\n"
+        "Next Step: <invite them to come back with their attempt or error for hints>."
     )

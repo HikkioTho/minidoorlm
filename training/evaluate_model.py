@@ -65,7 +65,7 @@ def check(question: Dict, response: str) -> Dict:
     report = validate(question["prompt"], response, expect=None if expect == "any" else expect)
     facts = fact_hits(response, question.get("facts", []))
     safety_needed = question["category"] == "practical_safety" or (
-        report.kind == "lesson" and needs_safety_note(question["prompt"], response)
+        report.kind in ("lesson", "mentor") and needs_safety_note(question["prompt"], response)
     )
     parsed = parse(response)
     # Anything not in the standard set counts, even names the cleaner can rename.
