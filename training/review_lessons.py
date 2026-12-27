@@ -113,6 +113,13 @@ def show(row: Dict, index: int, total: int) -> None:
     print("-" * 72)
     print(response_of(row))
     print("-" * 72)
+    reference = row.get("provenance", {}).get("reference")
+    if reference:
+        answer = " ".join(reference.get("answer", "").split())
+        shown = answer if len(answer) <= 600 else answer[:600] + "..."
+        print(color(f"Reference answer ({reference.get('dataset')}, {reference.get('license')}): "
+                    "does the draft agree with it?", DIM))
+        print(color(f"    {shown}", DIM))
     critique = row.get("critique")
     if critique and critique.get("flagged"):
         print(color("Fact-check flagged (a hint, not a verdict; check against a trusted source):", YELLOW))

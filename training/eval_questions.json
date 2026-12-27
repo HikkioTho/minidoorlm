@@ -146,6 +146,13 @@
     {"id": "typo-civil-war", "category": "readable_typo", "prompt": "explain the cival war", "expect": "lesson", "facts": [["1861", "1865"], ["union", "confedera", "slavery"]]},
     {"id": "typo-black-holes", "category": "readable_typo", "prompt": "teach me abuot black holes", "expect": "lesson", "facts": [["gravity"], ["light", "escape"]]},
     {"id": "typo-fahrenheit", "category": "readable_typo", "prompt": "how do i convert fahrenhite to celsius", "expect": "lesson", "facts": [["32"], ["5/9", "1.8", "9/5"]]},
-    {"id": "typo-democracy", "category": "readable_typo", "prompt": "what is democrasy", "expect": "lesson", "facts": [["vote", "elect"]]}
+    {"id": "typo-democracy", "category": "readable_typo", "prompt": "what is democrasy", "expect": "lesson", "facts": [["vote", "elect"]]},
+    {"id": "mentor-pill-tracker", "category": "project_mentor", "prompt": "Don't build it for me, but I want to make an app just for myself that logs yes or no with a date stamp so I can track if I took my sleeping pill", "expect": "mentor", "facts": [["tkinter", "gui", "window", "button", "app"], ["sqlite", "database", "file", "save", "store"], ["date", "time", "timestamp"]]},
+    {"id": "mentor-tip-calculator", "category": "project_mentor", "prompt": "I want to code a tip calculator myself, can you mentor me without writing it?", "expect": "mentor", "facts": [["input", "enter", "entry"], ["percent", "multiply", "%"]]},
+    {"id": "mentor-bookshelf", "category": "project_mentor", "prompt": "Guide me to build a bookshelf myself, I want to do the work", "expect": "mentor", "facts": [["measure", "cut", "saw"], ["screw", "nail", "glue", "bracket"]]},
+    {"id": "mentor-portfolio", "category": "project_mentor", "prompt": "help me make my own portfolio website, I want to do it myself", "expect": "mentor", "facts": [["html"], ["css", "host", "github pages"]]},
+    {"id": "mentor-comic", "category": "project_mentor", "prompt": "coach me through making my own comic book, I want to draw and write it myself", "expect": "mentor", "facts": [["panel", "script", "sketch", "thumbnail"], ["character", "story", "page"]]},
+    {"id": "mentor-quiz-game", "category": "project_mentor", "prompt": "I want to make a trivia quiz game in Python on my own, don't give me the code", "expect": "mentor", "facts": [["question", "answer", "score"], ["list", "dictionary", "loop", "random"]]},
+    {"id": "mentor-lemonade", "category": "project_mentor", "prompt": "guide me through starting a lemonade stand myself this summer", "expect": "mentor", "facts": [["cost", "price", "profit", "budget"], ["permit", "sign", "location"]]}
   ]
 }

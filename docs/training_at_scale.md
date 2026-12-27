@@ -210,3 +210,70 @@ Notes:
 ## Before a model talks to learners
 
 Test it the way you tested the site: hard questions, unsafe requests, nonsense. OpenDoor's safety checks run before any model sees a question, but a fine-tuned model can still be wrong or strange. Keep the "not in my notes" honesty: a tutor that admits it doesn't know is safer than one that bluffs.
+
+## Project-mentor replies
+
+When a learner wants to build or make something themselves ("help me build a
+pill tracker, don't do it for me"), OpenDoor answers with a mentor reply
+instead of a lesson: Project, Level, Goal, Tools to Learn, First Milestone,
+Roadmap (3+ numbered steps), Figure Out Yourself (2+ questions), Watch Out
+For, Safety Note when risky, Next Step. A mentor reply with finished code
+fails the schema check.
+
+Topic files mark these with `@`: `@ help me build a habit tracker myself |
+Beginner`. `training/topics_mentor.txt` has 38. The eval has 7
+`project_mentor` questions that expect a mentor reply.
+
+## Importing datasets
+
+Datasets become reference material, not training data. Each question is
+drafted into an OpenDoor lesson grounded on the dataset's answer, and you
+review it as usual (the reference answer is shown next to the draft).
+
+    python training/import_dataset.py --file ~/Downloads/data.jsonl \
+        --name mydata --license MIT --made-by human --source <url>
+    python training/draft_lessons.py --model runs/qwen-v3/merged --model-license Apache-2.0 \
+        --reference data/datasets/mydata/reference.jsonl --limit 50
+
+The importer refuses NonCommercial, NoDerivatives and unknown licenses,
+asks for `--accept-sharealike` on ShareAlike ones, and refuses data made by
+commercial assistants (ChatGPT/OpenAI, Claude, Gemini, Llama-licensed
+models) or well-known datasets built that way (Alpaca, ShareGPT, OpenHermes,
+UltraChat...). It drops rows with personal information, chatbot phrasing,
+unsafe content, test questions or duplicates. `overnight.py --reference`
+drafts from imported files too. Each training-set manifest lists the
+datasets and licenses its lessons came from.
+
+## Putting your model behind the website
+
+`training/serve_model.py` runs on the computer with the GPU. For each
+question it runs OpenDoor's safety checks first, searches OpenDoor's notes,
+your reviewed lessons and imported datasets (`training/notes_index.py`),
+hands the best matches to the model, and returns the reply only if it
+passes the format checks (retrying once). Questions are never logged.
+
+    export OPENDOOR_MODEL_TOKEN=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+    echo $OPENDOOR_MODEL_TOKEN    # keep this; Render needs the same value
+    python training/serve_model.py --model Qwen/Qwen3-4B-Instruct-2507 \
+        --adapter runs/overnight-20261216/final/adapter
+
+Use the adapter rather than a merged model: merging into bfloat16 weights
+rounds away part of what training changed (the overnight final model scored
+about a point lower merged than as an adapter).
+
+The server only listens on 127.0.0.1:8800. Expose it with a tunnel that
+gives an https address, for example Tailscale Funnel (`tailscale funnel
+8800`, a stable address) or a Cloudflare quick tunnel (`cloudflared tunnel
+--url http://localhost:8800`, a new address each time it starts). Then set
+on Render, under Environment:
+
+    OPENDOOR_MODEL_URL    the tunnel's https address
+    OPENDOOR_MODEL_TOKEN  the same token
+
+The website asks the model only when its notes don't cover a question, and
+never for safety questions. If the computer is off or the model fails, the
+learner gets the usual "not in OpenDoor's notes yet". `/api/health` shows
+`ai_tutor_configured`.
+
+Measure what the notes add with `evaluate_model.py --grounded`, which
+answers each test question with the matching notes the way the server does.

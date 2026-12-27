@@ -39,6 +39,12 @@ services:
         sync: false
       - key: OPENDOOR_JURISDICTION
         sync: false
+      # OpenDoor's own AI tutor (training/serve_model.py behind a tunnel).
+      # Leave unset to answer from the notes only.
+      - key: OPENDOOR_MODEL_URL
+        sync: false
+      - key: OPENDOOR_MODEL_TOKEN
+        sync: false
       # Never set OPENDOOR_UNLOCKED here: the chat lab's unlocked mode is
       # for a local machine only.
 

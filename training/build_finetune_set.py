@@ -70,6 +70,19 @@ def strip_unneeded_safety_note(prompt: str, response: str) -> tuple[str, bool]:
     return response, False
 
 
+def reference_datasets(rows, dataset_of) -> list:
+    """Which imported datasets the built lessons were drafted from, with
+    their licenses: the record of what this model was trained on."""
+    counts = Counter()
+    for candidate in rows:
+        prompt = next((m["content"] for m in candidate[2]["messages"] if m["role"] == "user"), "")
+        info = dataset_of.get(normalize_prompt(prompt))
+        if info:
+            counts[info] += 1
+    return [{"dataset": d, "license": l, "made_by": m, "source": s, "lessons": n}
+            for (d, l, m, s), n in counts.most_common()]
+
+
 def is_typo_clarify(row: dict, prompt: str) -> bool:
     """A drafted, unedited clarify reply to a misspelled topic. Unclear-question
     drafts ("? help me with stuff") use the question itself as their topic."""
@@ -119,6 +132,7 @@ def main() -> int:
     order = 0
     notes_removed = 0
     typo_questions = {}  # topic_key -> (order, misspelled question)
+    dataset_of = {}  # prompt key -> imported dataset the lesson was drafted from
 
     for path in args.include:
         if not path.exists():
@@ -156,6 +170,10 @@ def main() -> int:
                 else:
                     typo_questions[row["topic_key"]] = (order, prompt)
                 continue
+            reference = provenance.get("reference") if isinstance(provenance, dict) else None
+            if reference:
+                dataset_of[normalize_prompt(prompt)] = (reference.get("dataset"), reference.get("license"),
+                                                        reference.get("made_by"), reference.get("source"))
             if not answer_matches_question(row, prompt, response):
                 dropped["question changed but answer not rewritten"] += 1
                 continue
@@ -232,6 +250,7 @@ def main() -> int:
         "unneeded_safety_notes_removed": notes_removed,
         "typo_questions_answered_with_lesson": typos_answered,
         "inputs": [str(p) for p in args.include],
+        "reference_datasets": reference_datasets(rows, dataset_of),
     }
     manifest_path = args.out.with_suffix(".manifest.json")
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")

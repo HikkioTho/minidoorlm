@@ -1,0 +1,51 @@
+# Project-mentor topics for draft_lessons.py (use --prompts-per-topic 1).
+# "@ question | level" drafts a mentor reply: the learner wants to build or
+# make it themselves, so the reply coaches (tools, first milestone, roadmap,
+# questions to figure out) and never hands over the finished work.
+# When reviewing: make sure there is NO finished code or full solution,
+# that the roadmap is in a sensible order, and that the questions really
+# make the learner think.
+
+# --- Coding projects ---
+@ help me build a habit tracker app myself, don't write it for me | Beginner
+@ I want to make a to-do list app on my own, can you guide me? | Beginner
+@ guide me to build a personal budget app myself | Beginner
+@ I want to code a simple text adventure game myself, mentor me | Beginner
+@ help me make a Discord bot on my own without giving me the code | Intermediate
+@ I want to build a weather dashboard website myself, where do I start? | Intermediate
+@ coach me through making a flashcard study app myself | Beginner
+@ I want to write a script that renames my photos by date, guide me but let me code it | Beginner
+@ help me build a simple calculator app on my own | Beginner
+@ I want to make a password generator myself, don't just give me the answer | Beginner
+@ guide me to build a recipe organizer app myself | Beginner
+@ I want to make a snake game in Python on my own, mentor me | Beginner
+@ help me build a workout log app myself | Beginner
+@ I want to create a reading list tracker website myself | Beginner
+@ coach me through building a chore chart app for my family | Beginner
+@ I want to make a simple chatbot that answers questions about my hobby, guide me | Intermediate
+@ help me build a grade calculator for my classes myself | Beginner
+@ I want to make a Pomodoro timer app on my own | Beginner
+@ guide me to make a website for my band, I want to do the work | Beginner
+@ I want to build a mood journal app just for me, don't build it for me | Beginner
+
+# --- Making and building things ---
+@ help me build a birdhouse myself, I want to do it on my own | Beginner
+@ I want to build a raised garden bed myself, guide me | Beginner
+@ coach me through building my first gaming PC myself | Intermediate
+@ I want to sew a tote bag on my own, where do I start? | Beginner
+@ guide me to build a dog house myself | Beginner
+@ I want to make a skateboard ramp myself, mentor me | Beginner
+@ help me paint a mural on my bedroom wall myself | Beginner
+@ I want to build a small robot with an Arduino on my own | Intermediate
+
+# --- Creative and life projects ---
+@ help me write my first short film script myself, don't write it for me | Beginner
+@ I want to start a small baking business from home, guide me through doing it myself | Beginner
+@ coach me through planning a community cleanup event myself | Beginner
+@ I want to make my own board game, mentor me | Beginner
+@ guide me to record and release my first song on my own | Beginner
+@ help me plan a week-long road trip myself | Beginner
+@ I want to learn to make a YouTube video essay on my own, coach me | Beginner
+@ help me create a study plan for my finals that I build myself | Beginner
+@ I want to train for my first 5K on my own, guide me | Beginner
+@ coach me through writing a college scholarship essay myself, don't write it | Beginner

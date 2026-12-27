@@ -216,6 +216,8 @@ def main() -> int:
     parser.add_argument("--work", type=Path, default=Path(f"runs/overnight-{datetime.now():%Y%m%d}"))
     parser.add_argument("--train-set", type=Path, default=Path("data/finetune/train_set.jsonl"))
     parser.add_argument("--topics", type=Path, default=TRAINING / "topics_starter.txt")
+    parser.add_argument("--reference", type=Path, nargs="*", default=[],
+                        help="reference.jsonl files from import_dataset.py to draft from as well.")
     parser.add_argument("--drafts-file", type=Path, default=Path("data/finetune/drafts.jsonl"))
     parser.add_argument("--epochs", type=int, nargs="+", default=[2, 3, 4])
     parser.add_argument("--lrs", type=float, nargs="+", default=[1e-4, 2e-4])
@@ -270,6 +272,8 @@ def main() -> int:
                       "--candidates", args.candidates, "--typos", args.typos]
         if args.limit:
             draft_args += ["--limit", args.limit]
+        if args.reference:
+            draft_args += ["--reference", *args.reference]
         if run.call(TRAINING / "draft_lessons.py", *draft_args):
             run.mark("drafts")
         else:

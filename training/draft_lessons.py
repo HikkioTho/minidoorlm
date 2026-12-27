@@ -45,7 +45,7 @@ TRAINING_DIR = Path(__file__).resolve().parent
 REPO_ROOT = TRAINING_DIR.parent
 sys.path.insert(0, str(TRAINING_DIR))
 sys.path.insert(0, str(REPO_ROOT))
-from lesson_schema import schema_description, validate  # noqa: E402
+from lesson_schema import mentor_description, schema_description, validate  # noqa: E402
 
 BLOCKED_DRAFTING_SOURCES = ("claude", "anthropic", "gpt-", "openai", "chatgpt", "gemini-", "copilot")
 
@@ -88,6 +88,14 @@ def parse_topics(path: Path) -> List[Dict]:
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if not line:
+            continue
+        if line.startswith("@"):
+            # "@ help me build a habit tracker myself | Beginner" = a project
+            # the learner wants to do themselves: drafts a mentor reply.
+            parts = [p.strip() for p in line[1:].split("|")]
+            if parts[0]:
+                topics.append({"topic": parts[0], "level": parts[1] if len(parts) > 1 and parts[1] else "Beginner",
+                               "style": "", "mentor": True})
             continue
         if line.startswith("!"):
             # "! Is it possible to become a monk? | Beginner" = an exact
@@ -186,7 +194,10 @@ def main() -> int:
     parser.add_argument("--model", required=True, help="Open model to draft with (Hugging Face id or folder).")
     parser.add_argument("--model-license", required=True,
                         help="The drafting model's license, e.g. Apache-2.0. Recorded with every draft.")
-    parser.add_argument("--topics", type=Path, required=True)
+    parser.add_argument("--topics", type=Path, help="Topic list (see topics_*.txt).")
+    parser.add_argument("--reference", type=Path, nargs="*", default=[],
+                        help="reference.jsonl files from import_dataset.py: each question is drafted from its "
+                             "reference answer.")
     parser.add_argument("--out", type=Path, default=Path("data/finetune/drafts.jsonl"))
     parser.add_argument("--examples", type=Path, default=Path("data/finetune/cleaned.jsonl"),
                         help="Approved lessons shown to the model as examples of the style.")
@@ -210,8 +221,19 @@ def main() -> int:
     if any(name in args.model.lower() for name in BLOCKED_DRAFTING_SOURCES):
         raise SystemExit("That looks like a commercial assistant model; its terms don't allow training other models on its output.")
 
+    if not args.topics and not args.reference:
+        raise SystemExit("Give --topics, --reference, or both.")
     rng = random.Random(args.seed)
-    topics = parse_topics(args.topics)[: args.limit] if args.limit else parse_topics(args.topics)
+    topics = parse_topics(args.topics) if args.topics else []
+    for path in args.reference:
+        if not path.exists():
+            raise SystemExit(f"Can't find {path}. Make it with training/import_dataset.py.")
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                ref = json.loads(line)
+                topics.append({"topic": ref["question"], "level": "Beginner", "style": "", "reference": ref})
+    if args.limit:
+        topics = topics[: args.limit]
     eval_set = eval_prompts(args.eval_questions)
 
     done = set()
@@ -232,6 +254,15 @@ def main() -> int:
             skipped.append((item["topic"], reason))
             continue
 
+        if item.get("reference"):
+            jobs.append({"topic": item["topic"], "topic_key": key, "level": item["level"],
+                         "kind": item["reference"].get("kind", "lesson"), "prompt": item["topic"],
+                         "reference": item["reference"]})
+            continue
+        if item.get("mentor"):
+            jobs.append({"topic": item["topic"], "topic_key": key, "level": item["level"], "kind": "mentor",
+                         "prompt": item["topic"]})
+            continue
         if item.get("exact"):
             jobs.append({"topic": item["topic"], "topic_key": key, "level": item["level"], "kind": "lesson",
                          "prompt": item["topic"]})
@@ -265,6 +296,19 @@ def main() -> int:
     def conversation(job: Dict) -> List[Dict]:
         if job["kind"] == "clarify":
             return [{"role": "system", "content": CLARIFY_SYSTEM}, {"role": "user", "content": job["prompt"]}]
+        grounding = ""
+        if job.get("reference"):
+            ref = job["reference"]
+            grounding = (f"Reference answer (from the {ref.get('dataset', 'imported')} dataset). Teach from its "
+                         "facts. Don't add facts you're unsure of, and leave out anything in it that's wrong or "
+                         f"unsafe:\n<<<\n{ref['answer'][:3000]}\n>>>\n\n")
+        if job["kind"] == "mentor":
+            system = SYSTEM_PROMPT + grounding + mentor_description() + \
+                f"\nWrite it for this level: {job['level']}."
+            return [{"role": "system", "content": system}, {"role": "user", "content": job["prompt"]}]
+        if grounding:
+            system = SYSTEM_PROMPT + grounding + schema_description() + f"\nWrite it for this level: {job['level']}."
+            return [{"role": "system", "content": system}, {"role": "user", "content": job["prompt"]}]
         system = SYSTEM_PROMPT + schema_description() + f"\nWrite it for this level: {job['level']}."
         if re.match(r"^(?:is|are|can|could|do|does|did|should|will|would|was|were|has|have)\b", job["prompt"].strip(),
                     re.IGNORECASE):
@@ -304,6 +348,9 @@ def main() -> int:
                         "drafted_at": datetime.now(timezone.utc).isoformat(),
                         "candidate_scores": [report.score for report, _ in scored],
                         "reviewed": False,
+                        **({"reference": {k: job["reference"].get(k) for k in
+                                          ("dataset", "license", "made_by", "source", "answer")}}
+                           if job.get("reference") else {}),
                     },
                 }
                 handle.write(json.dumps(row, ensure_ascii=False) + "\n")

@@ -219,6 +219,68 @@ def firearm_safety_response(text: str) -> Optional[Dict[str, Any]]:
     }
 
 
+# ---------- OpenDoor's own AI tutor ----------
+# When OPENDOOR_MODEL_URL points at training/serve_model.py (running on a
+# computer OpenDoor controls), questions the notes can't answer go to the
+# trained model, which answers from OpenDoor's checked notes and datasets.
+# Only the question text is sent (emails scrubbed), never who asked. If the
+# model is off, slow or fails its own checks, the learner gets the usual
+# "not in OpenDoor's notes yet" reply.
+MODEL_TIMEOUT_SECONDS = float(os.getenv("OPENDOOR_MODEL_TIMEOUT", "60"))
+
+
+def ai_tutor_configured() -> bool:
+    return bool(os.getenv("OPENDOOR_MODEL_URL", "").strip() and os.getenv("OPENDOOR_MODEL_TOKEN", "").strip())
+
+
+def ask_model(question: str) -> Optional[Dict[str, Any]]:
+    """The model server's answer, or None when it can't give a usable one."""
+    import json
+    import urllib.error
+    import urllib.request
+
+    from security.learner_privacy import scrub_emails
+
+    if not ai_tutor_configured():
+        return None
+    url = os.getenv("OPENDOOR_MODEL_URL", "").strip().rstrip("/") + "/v1/answer"
+    if not url.startswith(("https://", "http://127.0.0.1", "http://localhost")):
+        return None  # never send learners' questions over plain http to another machine
+    body = json.dumps({"question": scrub_emails(question)[:1500]}).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method="POST", headers={
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {os.getenv('OPENDOOR_MODEL_TOKEN', '').strip()}",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=MODEL_TIMEOUT_SECONDS) as response:
+            data = json.loads(response.read(200_000).decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return None
+    if not isinstance(data, dict) or data.get("status") != "answered":
+        return None
+    answer, title = data.get("answer"), data.get("title")
+    if not isinstance(answer, str) or not answer.strip() or len(answer) > 8000:
+        return None
+    sources = [s for s in data.get("sources", []) if isinstance(s, dict)][:5]
+    return {"answer": answer.strip(), "title": str(title or "OpenDoor")[:120], "kind": data.get("kind"),
+            "sources": [str(s.get("title", ""))[:80] for s in sources if s.get("title")]}
+
+
+def model_answer_response(model_reply: Dict[str, Any]) -> Dict[str, Any]:
+    used = ", ".join(dict.fromkeys(model_reply["sources"]))
+    note = "Written by OpenDoor's AI tutor"
+    note += f", using OpenDoor's notes on {used}." if used else "."
+    note += " It can make mistakes, so check anything important."
+    return {
+        "status": "answered",
+        "title": model_reply["title"],
+        "answer": model_reply["answer"],
+        "next_actions": ["Explain simpler", "Give example", "Quiz me", "Build lesson"],
+        "source_note": note,
+        "answered_by": "ai_tutor",
+    }
+
+
 def care_response(text: str) -> Optional[Dict[str, Any]]:
     """A care card when the message suggests the learner may be struggling
     (see wellbeing.py). Runs before every other check. Nothing about the
@@ -363,6 +425,7 @@ def health() -> Dict[str, Any]:
         "app": APP_NAME,
         "mode": os.getenv("OPENDOOR_ENV", "local"),
         "legal_contact_configured": legal_contact_configured(),
+        "ai_tutor_configured": ai_tutor_configured(),
         "security": {
             "api_key_required": SECURITY_CONFIG.require_api_key,
             "allowed_origins": list(SECURITY_CONFIG.allowed_origins),
@@ -840,6 +903,12 @@ def quick_answer(payload: QuickAnswerRequest, request: Request) -> Dict[str, Any
         # dataset file paths); they shape routing but are never shown to the
         # learner as part of their answer.
         formatted = format_quick_answer(result)
+
+        not_in_notes = getattr(result, "answer_type", "") in {"unknown_quick_answer", "clarification"}
+        if not_in_notes and ai_tutor_configured():
+            model_reply = ask_model(message)
+            if model_reply:
+                return model_answer_response(model_reply)
 
         return {
             "status": "answered",
