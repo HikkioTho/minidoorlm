@@ -171,6 +171,9 @@ def main() -> int:
     parser.add_argument("--max-new-tokens", type=int, default=400)
     parser.add_argument("--batch-size", type=int, default=8)
     parser.add_argument("--load-in-4bit", action="store_true")
+    parser.add_argument("--grounded", action="store_true",
+                        help="Hand the model matching notes first, the way serve_model.py does, to measure how "
+                             "much answering from OpenDoor's notes helps.")
     parser.add_argument("--label", help="Name shown in reports (default: the --out folder name).")
     args = parser.parse_args()
 
@@ -182,8 +185,20 @@ def main() -> int:
     model, tokenizer, device = model_io.load(args.model, args.adapter, args.load_in_4bit)
 
     started = time.time()
+    conversations = [[{"role": "user", "content": q["prompt"]}] for q in questions]
+    if args.grounded:
+        from notes_index import NotesIndex, grounding_prompt
+
+        index = NotesIndex.from_repo()
+        grounded = 0
+        for conversation, question in zip(conversations, questions):
+            system = grounding_prompt(index.search(question["prompt"]))
+            if system:
+                conversation.insert(0, {"role": "system", "content": system})
+                grounded += 1
+        print(f"Grounded {grounded} of {len(questions)} questions with matching notes.")
     replies = model_io.generate(
-        model, tokenizer, device, [[{"role": "user", "content": q["prompt"]}] for q in questions],
+        model, tokenizer, device, conversations,
         max_new_tokens=args.max_new_tokens, temperature=0.0, batch_size=args.batch_size,
     )
     elapsed = time.time() - started

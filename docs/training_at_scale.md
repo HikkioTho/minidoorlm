@@ -244,3 +244,36 @@ unsafe content, test questions or duplicates. `overnight.py --reference`
 drafts from imported files too. Each training-set manifest lists the
 datasets and licenses its lessons came from.
 
+## Putting your model behind the website
+
+`training/serve_model.py` runs on the computer with the GPU. For each
+question it runs OpenDoor's safety checks first, searches OpenDoor's notes,
+your reviewed lessons and imported datasets (`training/notes_index.py`),
+hands the best matches to the model, and returns the reply only if it
+passes the format checks (retrying once). Questions are never logged.
+
+    export OPENDOOR_MODEL_TOKEN=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+    echo $OPENDOOR_MODEL_TOKEN    # keep this; Render needs the same value
+    python training/serve_model.py --model Qwen/Qwen3-4B-Instruct-2507 \
+        --adapter runs/overnight-20261216/final/adapter
+
+Use the adapter rather than a merged model: merging into bfloat16 weights
+rounds away part of what training changed (the overnight final model scored
+about a point lower merged than as an adapter).
+
+The server only listens on 127.0.0.1:8800. Expose it with a tunnel that
+gives an https address, for example Tailscale Funnel (`tailscale funnel
+8800`, a stable address) or a Cloudflare quick tunnel (`cloudflared tunnel
+--url http://localhost:8800`, a new address each time it starts). Then set
+on Render, under Environment:
+
+    OPENDOOR_MODEL_URL    the tunnel's https address
+    OPENDOOR_MODEL_TOKEN  the same token
+
+The website asks the model only when its notes don't cover a question, and
+never for safety questions. If the computer is off or the model fails, the
+learner gets the usual "not in OpenDoor's notes yet". `/api/health` shows
+`ai_tutor_configured`.
+
+Measure what the notes add with `evaluate_model.py --grounded`, which
+answers each test question with the matching notes the way the server does.

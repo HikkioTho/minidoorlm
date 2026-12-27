@@ -340,6 +340,9 @@ def test_evaluate(work: Path, tiny: Path):
         run(TRAINING / "evaluate_model.py", "--model", tiny, "--out", work / f"eval_{name}", "--max-new-tokens", "10")
     summary = json.loads((work / "eval_a" / "summary.json").read_text())
     assert summary["overall"]["questions"] >= 30 and (work / "eval_a" / "report.html").exists()
+    grounded = run(TRAINING / "evaluate_model.py", "--model", tiny, "--out", work / "eval_grounded",
+                   "--max-new-tokens", "10", "--grounded")
+    assert "Grounded " in grounded.stdout and (work / "eval_grounded" / "summary.json").exists()
     compare = run(TRAINING / "compare_evals.py", work / "eval_a", work / "eval_b", "--out", work / "compare.html")
     assert "headline" in compare.stdout and (work / "compare.html").exists()
 

@@ -1,6 +1,6 @@
 # OpenDoor Privacy Policy
 
-Version 2026-12-16 · Draft for the friends beta. [OPERATOR NAME] must review this with a lawyer before a public launch.
+Version 2026-12-26 · Draft for the friends beta. [OPERATOR NAME] must review this with a lawyer before a public launch.
 
 When you learn with OpenDoor, you tell it what you don't know yet. We treat that as private. This policy says exactly what OpenDoor keeps, why, and how you control it. It covers the OpenDoor web app and its API.
 
@@ -43,6 +43,8 @@ Your browser stores your device key, your email and your settings so OpenDoor ca
 ## AI model providers
 
 If the operator connects an outside AI model (for example Anthropic's Claude or an OpenAI-compatible service), the text of your question goes to that provider to produce the answer. Their own privacy terms apply to it. OpenDoor does not send your email or your learning history to them. The operator can instead run OpenDoor with a model on its own computers, or with no model at all.
+
+When OpenDoor's notes don't cover a question, OpenDoor's own AI tutor may answer it. The tutor runs on computers the operator controls, not an outside company's. Only the text of your question is sent to it, with email addresses removed. It does not receive who you are, and questions are not stored or logged there.
 
 ## How long data is kept
 
