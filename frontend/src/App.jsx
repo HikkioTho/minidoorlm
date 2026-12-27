@@ -1154,7 +1154,7 @@ function PrivacySettingsCard({ userEmail, onDeleted }) {
         )}
       </div>
       {confirmDelete && (
-        <p className="error-note">This erases your learning history and this device's key straight away. It can't be undone.</p>
+        <p className="error-note"><strong>Permanent.</strong> This erases your learning history and this device's key straight away. It can't be undone.</p>
       )}
       {message && <p className="source-note">{message}</p>}
       <p className="source-note">

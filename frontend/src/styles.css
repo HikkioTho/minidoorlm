@@ -26,12 +26,12 @@
   --font-display: "Space Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 
-  --bg: #0b0b09;
-  --panel: #17160f;
-  --panel-raised: #1f1e15;
-  --fg: #f5f2e6;
-  --fg-dim: #c9c5b3;
-  --fg-faint: #8f8b78;
+  --bg: #0B0B09;
+  --panel: #17160F;
+  --panel-raised: #1F1E15;
+  --fg: #F4F2E6;
+  --fg-dim: #C8C5B3;
+  --fg-faint: #8F8B78;
 
   --accent: #c8ff4a;
   --accent-ink: #12190a;
@@ -41,7 +41,7 @@
   --danger: #ff6b6b;
 
   --line: var(--fg);
-  --line-soft: #33311f;
+  --line-soft: #34311F;
   --border-width: 2px;
   --border-width-lg: 3px;
   --radius: 8px;
@@ -60,6 +60,12 @@
   --shadow-sm: 3px 3px 0 var(--line-soft);
   --shadow-md: 5px 5px 0 var(--line-soft);
   --shadow-lg: 8px 8px 0 var(--line-soft);
+  /* Under colored blocks the shadow is a darker version of that color. */
+  --shadow-accent: #5e7c14;
+  --shadow-warn: #8a2c18;
+
+  --width: 1280px;
+  --text-min: 0.8125rem;
 
   font-family: var(--font-body);
   background: var(--bg);
@@ -76,7 +82,9 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  min-height: 100svh;
   background: var(--bg);
+  color: var(--fg);
   overflow-x: hidden;
 }
 
@@ -103,6 +111,7 @@ select {
 
 button {
   cursor: pointer;
+  white-space: nowrap;
 }
 
 a {
@@ -118,12 +127,14 @@ a {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   min-height: 100vh;
+  min-height: 100svh;
 }
 
 .sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100svh;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -142,7 +153,7 @@ a {
   border: var(--border-width-lg) solid var(--line);
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: var(--shadow-md);
+  box-shadow: 5px 5px 0 var(--shadow-accent);
 }
 
 .brand-mark,
@@ -169,17 +180,20 @@ a {
 }
 
 .brand-sub {
-  font-size: 0.74rem;
+  font-size: var(--text-min);
   color: var(--accent-ink);
-  opacity: 0.85;
+  line-height: 1.3;
 }
 
 .tiny-label,
 .eyebrow {
   color: var(--fg-faint);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--text-min);
+}
+
+.eyebrow {
+  display: block;
+  margin-bottom: var(--space-2);
 }
 
 .side-section,
@@ -253,7 +267,7 @@ select:focus-visible {
 .api-status-card em {
   margin-top: var(--space-2);
   color: var(--warn);
-  font-size: 0.78rem;
+  font-size: var(--text-min);
   font-style: normal;
 }
 
@@ -293,7 +307,7 @@ select:focus-visible {
   gap: var(--space-2);
   margin-top: var(--space-3);
   color: var(--ok);
-  font-size: 0.78rem;
+  font-size: var(--text-min);
   font-style: normal;
   font-weight: 700;
 }
@@ -343,6 +357,14 @@ select:focus-visible {
   color: var(--accent);
 }
 
+/* The highlight reaches the sidebar's edges, so icons line up with the
+   cards above and below. */
+@media (min-width: 1081px) {
+  .nav-item {
+    margin-inline: -15px;
+  }
+}
+
 .ghost-button,
 .primary-button,
 .secondary-button,
@@ -377,12 +399,13 @@ select:focus-visible {
   margin-top: auto;
   padding-top: var(--space-4);
   color: var(--fg-faint);
-  font-size: 0.78rem;
+  font-size: var(--text-min);
   line-height: 1.4;
 }
 
 .content-shell {
   min-height: 100vh;
+  min-height: 100svh;
   padding: var(--space-7) clamp(20px, 5vw, 64px) 80px;
   background: var(--bg);
 }
@@ -394,7 +417,7 @@ select:focus-visible {
 .page-intro,
 .beta-banner,
 .resume-banner {
-  width: min(1280px, 100%);
+  width: min(var(--width), 100%);
   margin-left: auto;
   margin-right: auto;
 }
@@ -468,7 +491,7 @@ h2 {
 .yggdrasil-hero {
   position: relative;
   min-height: 620px;
-  width: min(1320px, 100%);
+  width: min(var(--width), 100%);
   margin: 0 auto var(--space-5);
   overflow: hidden;
   border-radius: var(--radius-lg);
@@ -557,6 +580,7 @@ h2 {
   width: 184px;
   padding: var(--space-3);
   text-align: left;
+  white-space: normal;
   color: var(--fg);
   border-radius: var(--radius);
   border: var(--border-width) solid var(--line-soft);
@@ -577,7 +601,7 @@ h2 {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 4px 4px 0 var(--accent-2);
+  box-shadow: 4px 4px 0 var(--shadow-accent);
 }
 
 .realm-node small,
@@ -588,10 +612,9 @@ h2 {
 
 .realm-node small {
   font-family: var(--font-display);
-  text-transform: uppercase;
-  font-size: 0.62rem;
+  font-size: var(--text-min);
   font-weight: 700;
-  opacity: 0.7;
+  opacity: 0.85;
 }
 
 .realm-node strong {
@@ -601,8 +624,8 @@ h2 {
 
 .realm-node em {
   color: inherit;
-  opacity: 0.75;
-  font-size: 0.72rem;
+  opacity: 0.85;
+  font-size: var(--text-min);
   font-style: normal;
   margin-top: 3px;
 }
@@ -618,7 +641,7 @@ h2 {
 .start-panel,
 .placeholder-page,
 .result-panel {
-  width: min(1320px, 100%);
+  width: min(var(--width), 100%);
   margin: var(--space-6) auto 0;
   padding: var(--space-5);
 }
@@ -682,6 +705,23 @@ h2 {
   box-shadow: none;
 }
 
+.primary-button {
+  box-shadow: 3px 3px 0 var(--shadow-accent);
+}
+
+.primary-button:hover {
+  box-shadow: 5px 5px 0 var(--shadow-accent);
+}
+
+.primary-button:active {
+  box-shadow: none;
+}
+
+.primary-button:focus-visible,
+.realm-node.active:focus-visible {
+  outline-color: var(--fg);
+}
+
 textarea {
   min-height: 138px;
   padding: var(--space-4);
@@ -706,7 +746,21 @@ textarea {
 }
 
 .mode-row button {
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
+}
+
+.mode-row button.active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 3px 3px 0 var(--shadow-accent);
+}
+
+/* A panel inside a page keeps the page's edge instead of adding its own. */
+.placeholder-page .start-panel {
+  margin-top: var(--space-4);
+  padding: 0;
+  border: 0;
 }
 
 .chips span,
@@ -715,7 +769,7 @@ textarea {
   border-radius: var(--radius-pill);
   background: var(--panel-raised);
   color: var(--fg-dim);
-  font-size: 0.8rem;
+  font-size: var(--text-min);
   border: var(--border-width) solid var(--line-soft);
 }
 
@@ -732,8 +786,7 @@ textarea {
 
 .result-status {
   color: var(--fg-faint);
-  text-transform: uppercase;
-  font-size: 0.7rem;
+  font-size: var(--text-min);
   font-weight: 700;
   font-family: var(--font-display);
 }
@@ -742,6 +795,8 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow: auto;
+  hanging-punctuation: first;
+  font-variant-numeric: slashed-zero;
   padding: var(--space-4);
   border-radius: var(--radius);
   border: var(--border-width) solid var(--line-soft);
@@ -774,7 +829,7 @@ button:disabled {
 }
 
 .scroll-preview-grid {
-  width: min(1320px, 100%);
+  width: min(var(--width), 100%);
   margin: var(--space-6) auto 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
@@ -836,18 +891,17 @@ button:disabled {
 .preview-mode-badge {
   display: inline-block;
   margin: 0 0 var(--space-4);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
   border: var(--border-width) solid var(--line);
   background: var(--accent-2);
   color: var(--accent-ink);
   font-family: var(--font-display);
-  font-size: 0.64rem;
+  font-size: var(--text-min);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  text-align: center;
-  box-shadow: var(--shadow-sm);
+  text-align: left;
+  line-height: 1.35;
+  box-shadow: 3px 3px 0 var(--shadow-warn);
 }
 
 .consent-gate {
@@ -948,14 +1002,42 @@ button:disabled {
 .achievement-status {
   margin-top: var(--space-2);
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--text-min);
   color: var(--fg-dim);
 }
 
 .achievement-card.is-unlocked .achievement-status {
   color: var(--accent);
+}
+
+/* ---------- Tree scene: laptop and wider ----------
+   The title sits above the tree, so it can't cover the doors on the left. */
+
+@media (min-width: 761px) {
+  .yggdrasil-hero {
+    height: 900px;
+  }
+
+  .hero-copy {
+    position: static;
+    max-width: none;
+    padding: var(--space-5);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .hero-copy h1 {
+    font-size: 1.75rem;
+  }
+
+  .hero-copy p {
+    margin: 0;
+  }
+
+  .world-tree-svg {
+    bottom: 70px;
+  }
 }
 
 /* ---------- Responsive: tablet ---------- */
@@ -989,9 +1071,7 @@ button:disabled {
 
   .nav-list {
     grid-column: 1 / -1;
-    grid-auto-flow: column;
-    grid-template-columns: none;
-    overflow-x: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-2);
     margin: 0;
     padding-bottom: 2px;
@@ -1001,7 +1081,8 @@ button:disabled {
     border-left: none;
     border-bottom: var(--border-width-lg) solid transparent;
     border-radius: var(--radius) var(--radius) 0 0;
-    white-space: nowrap;
+    justify-content: center;
+    min-height: 44px;
   }
 
   .nav-item.active {
@@ -1091,8 +1172,16 @@ button:disabled {
     width: 100%;
   }
 
-  .selected-door-panel {
+  .selected-door-panel,
+  .start-panel,
+  .placeholder-page,
+  .result-panel,
+  .preview-card {
     padding: var(--space-4);
+  }
+
+  .placeholder-page .start-panel {
+    padding: 0;
   }
 
   .achievement-grid {
@@ -1158,6 +1247,7 @@ button:disabled {
     bottom: 0;
     z-index: 30;
     display: grid;
+    grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     gap: 0;
@@ -1174,8 +1264,9 @@ button:disabled {
     gap: 3px;
     min-height: 52px;
     padding: 6px 2px;
-    font-size: 0.66rem;
+    font-size: var(--text-min);
     text-align: center;
+    font-family: var(--font-body);
     border: 0;
     border-top: var(--border-width-lg) solid transparent;
     border-radius: 0;
@@ -1234,25 +1325,28 @@ button:disabled {
   --helix-radius: 330px;
   --gap: 54px;
   --stage-top: 0px;
-  margin: var(--space-8) 0;
+  width: min(var(--width), 100%);
+  margin: var(--space-8) auto;
 }
 
 .spiral-track {
   position: relative;
-  height: 340vh;
+  height: 340svh;
 }
 
 .spiral-stage {
   position: sticky;
   top: var(--stage-top);
-  height: calc(100vh - var(--stage-top));
+  height: calc(100svh - var(--stage-top));
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   border: var(--border-width) solid var(--line-soft);
   border-radius: var(--radius-lg, 14px);
   background:
-    radial-gradient(ellipse at 50% 55%, rgba(200, 255, 74, 0.10), transparent 60%),
+    /* Eased stops, so the glow has no visible edge. */
+    radial-gradient(ellipse at 50% 55%, rgba(200, 255, 74, 0.1), rgba(200, 255, 74, 0.074) 15%,
+      rgba(200, 255, 74, 0.038) 30%, rgba(200, 255, 74, 0.011) 45%, rgba(200, 255, 74, 0) 60%),
     var(--panel);
 }
 
@@ -1295,8 +1389,9 @@ button:disabled {
   top: -60vh;
   width: 2px;
   height: calc(12 * var(--gap) + 120vh);
-  background: linear-gradient(to bottom, transparent, var(--accent), transparent);
-  opacity: 0.35;
+  background: linear-gradient(to bottom, rgba(200, 255, 74, 0), rgba(200, 255, 74, 0.055) 12.5%,
+    rgba(200, 255, 74, 0.175) 25%, rgba(200, 255, 74, 0.295) 37.5%, rgba(200, 255, 74, 0.35) 50%,
+    rgba(200, 255, 74, 0.295) 62.5%, rgba(200, 255, 74, 0.175) 75%, rgba(200, 255, 74, 0.055) 87.5%, rgba(200, 255, 74, 0));
 }
 
 .spiral-card {
@@ -1312,11 +1407,12 @@ button:disabled {
   gap: 6px 10px;
   padding: 14px;
   text-align: left;
+  white-space: normal;
   color: var(--fg);
   background: var(--panel-raised);
   border: var(--border-width-lg) solid var(--fg-faint);
   border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 10px 30px rgba(11, 11, 6, 0.6);
   transform: translateY(calc(var(--rise) * var(--gap))) rotateY(var(--angle)) translateZ(var(--helix-radius));
   backface-visibility: hidden;
   cursor: pointer;
@@ -1338,9 +1434,7 @@ button:disabled {
 }
 
 .spiral-card-tag {
-  font-size: 0.68rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--text-min);
   color: var(--fg-dim);
 }
 
@@ -1357,7 +1451,7 @@ button:disabled {
 .spiral-card-ask {
   grid-column: 1 / -1;
   justify-self: end;
-  font-size: 0.8rem;
+  font-size: var(--text-min);
   font-weight: 700;
   color: var(--accent);
 }
@@ -1394,7 +1488,8 @@ button:disabled {
 }
 
 .spiral-static {
-  margin: var(--space-8) 0;
+  width: min(var(--width), 100%);
+  margin: var(--space-8) auto;
   padding: var(--space-5);
   border: var(--border-width) solid var(--line-soft);
   border-radius: var(--radius-lg, 14px);
@@ -1417,7 +1512,11 @@ button:disabled {
   }
 
   .spiral-track {
-    height: 300vh;
+    height: 300svh;
+  }
+
+  .spiral-static {
+    padding: var(--space-4);
   }
 
   .spiral-climb {
